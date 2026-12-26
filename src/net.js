@@ -1,7 +1,7 @@
 // Co-op with friends. The host's browser runs the match (bots, bosses, damage, score); friends send what they do and show what the host reports.
 import * as T from 'three';
 import { Body } from './bots.js';
-import { gunshot, sfx } from './audio.js';
+import { gunshot, sfx, bark, bossSay } from './audio.js';
 import { GUNS } from './weapons.js';
 
 const V = 2, HZ = 15, LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname), Q = new URLSearchParams(location.search);
@@ -37,7 +37,7 @@ export class Puppet extends Body {
       if (b && !jump) { this.v.x = (b.x - a.x) / s; this.v.y = (b.y - a.y) / s; this.v.z = (b.z - a.z) / s; } else this.v.x = this.v.y = this.v.z = 0;
     }
     this.speed = Math.min(9, Math.hypot(this.v.x, this.v.z)); this.crouch += ((this.fl & 32 ? 1 : 0) - this.crouch) * Math.min(1, dt * 10); if (this.fl & 8) this.seen = Math.max(this.seen, 0.3);
-    if ((this.stepT -= dt * this.speed) < 0) { this.stepT = this.boss ? 2.6 : 2.1; if (this.id !== 'neon') sfx(this.boss ? 'land' : 'step', this.p, this.boss ? 1.4 : 0.75); }
+    if ((this.stepT -= dt * this.speed) < 0) { this.stepT = this.boss ? 2.6 : 2.1; if (this.id !== 'neon') sfx(this.boss ? 'stomp' : 'step', this.p, this.boss ? 1.4 : 0.75); }
     this.draw(dt, { reload: !!(this.fl & 4), aiming: !!(this.fl & 16), windup: this.wind });
   }
 }
@@ -109,7 +109,7 @@ export class Net {
     if (m.k === 'hi') { this.me = m.id; this.up = true; clearTimeout(this.slow); } else if (m.k === 'room') { this.ui.room(m); if (m.over && G.state !== 'menu') G.toMenu(); }
     else if (m.k === 'start') { this.by.clear(); this.out.length = 0; this.clock.t = null; G.startFriend(m.kind, m.map); for (const f of m.finds || []) G.addFind(...f.map(v => v ?? undefined)); this.background(true); this.meet(m.defs); } else if (m.k === 's' && (G.state === 'play')) this.news(m);
   }
-  meet(defs) { const G = this.g; for (const d of defs) { if (this.by.has(d.n)) continue; if (d.peer === this.me) { G.player.nid = d.n; this.by.set(d.n, G.player); continue; } const a = new Puppet(G, d, this.clock); this.by.set(d.n, a); G.actors.push(a); if (d.boss) sfx('roar', null, 1); } }
+  meet(defs) { const G = this.g; for (const d of defs) { if (this.by.has(d.n)) continue; if (d.peer === this.me) { G.player.nid = d.n; this.by.set(d.n, G.player); continue; } const a = new Puppet(G, d, this.clock); this.by.set(d.n, a); G.actors.push(a); if (d.boss) G.bossIn(a); } }
   news(m) {
     const G = this.g, P = G.player; this.clock.sync(m.t); this.meet(m.d); for (const e of m.e) { this.event(e); if (G.state !== 'play') return; }
     for (const [n, x, y, z, yaw, pitch, hp, fl, wind, kills, deaths, score] of m.a) { const a = this.by.get(n); if (!a) continue; a.kills = kills; a.deaths = deaths; if (a === P) { if (P.alive && fl & 1) P.hp = Math.min(P.maxHp, hp); continue; } a.hp = hp; a.score = score; if (fl & 1 && !a.alive) a.revive(); else if (!(fl & 1) && a.alive) a.die(null); if (fl & 1) a.push(m.t, x, y, z, yaw, pitch, fl, wind); }
@@ -132,7 +132,7 @@ export class Net {
       case 'o': if (a) { G.projectile({ ...e[2], from: a, target: this.by.get(e[3]) }); if (G.t - (this.orbT ?? -1) > 0.1 || G.t < this.orbT) { this.orbT = G.t; sfx('orb', a.p, 1.3); } } break;
       case 'bs': if (a) G.slamFx(e[2], e[3], e[4]); break;
       case 'bb': G.fx.burst({ x: e[1], y: e[2], z: e[3] }, 40, 6, 0.6, 0.25, e[4], { drag: 2 }); sfx('orb', { x: e[1], z: e[3], y: e[2] }, 1.5); break;
-      case 'ro': if (a) sfx('roar', a.p, 0.8); break;
+      case 'ro': if (a) { sfx('roar_' + a.id, a.p, 0.8); bossSay(a.id, 'hey', a.p, 0.4); } break;
       case 'pu': if (a === P && P.alive) { P.v.x += e[2]; P.v.z += e[3]; P.v.y = 4; P.grounded = false; G.shake(0.5); } break;
       case 'd': G.drop({ x: e[1], z: e[2] }); break;
       case 'w': G.waveCall(e[1], e[2], e[3], e[4]); break;
@@ -146,7 +146,7 @@ export class Net {
   }
 
   // ---------------------------------------------------------------- both
-  showShot(a, e) { const f = { x: +e[3], y: +e[4], z: +e[5] }, to = { x: +e[6], y: +e[7], z: +e[8] }, k = { rail: 'rail', volt: 'volt', flame: 'flame' }[e[2]]; k ? this.g.trace(k, f, to) : this.g.fx.tracer(f, to); gunshot(GUNS[e[2]].sound, a.p); a.ch.kick = 1; a.fireT = 0.12; a.seen = 1.6; if (e[9]) this.g.fx.burst(to, 5, 3, 0.3, 0.05, e[9] === 2 ? [2.4, 0.5, 2.2] : [1.4, 1.2, 0.9], { g: 8 }); }
+  showShot(a, e) { const f = { x: +e[3], y: +e[4], z: +e[5] }, to = { x: +e[6], y: +e[7], z: +e[8] }, k = { rail: 'rail', volt: 'volt', flame: 'flame' }[e[2]]; k ? this.g.trace(k, f, to) : this.g.fx.tracer(f, to); gunshot(GUNS[e[2]].sound, a.p); a.ch.kick = 1; a.fireT = 0.12; if (a.team === 1) bark('scam_see', a.p, 0.04, 8); a.seen = 1.6; if (e[9]) this.g.fx.burst(to, 5, 3, 0.3, 0.05, e[9] === 2 ? [2.4, 0.5, 2.2] : [1.4, 1.2, 0.9], { g: 8 }); }
   shot(from, gun, o, at, hit) { if (!this.up || (this.guest && !from.isPlayer)) return; const v = [gun, r2(o.x), r2(o.y), r2(o.z), r2(at.x), r2(at.y), r2(at.z), hit]; this.guest ? this.ev('s', 0, ...v) : this.ev('s', this.id(from), ...v); }
   tick(dt) { if (!this.up || this.g.state !== 'play') return; this.clock.tick(dt); for (const p of this.peers.values()) p.clock.tick(dt); if ((this.acc += dt) < 1 / HZ) return; this.acc = Math.min(this.acc - 1 / HZ, 1 / HZ); this.host ? this.peers.size && this.report() : this.tellSelf(); }
 }

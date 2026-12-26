@@ -37,6 +37,9 @@ The host's browser runs the match and a small relay (`server/`, a Cloudflare Wor
 
 To try it on one computer: `npx wrangler dev` in `server/`, then open the game with `?relay=ws://localhost:8787`. `npx wrangler deploy` in `server/` publishes the relay.
 
+## Sounds
+Sound effects and voices were made with [ElevenLabs](https://elevenlabs.io). `tools/make-sounds.mjs` holds the full list and makes missing files again (needs your own `ELEVENLABS_API_KEY`). If a file does not load, the game plays a synthesised sound instead.
+
 ## Code
 | File | What |
 |---|---|
@@ -48,6 +51,7 @@ To try it on one computer: `npx wrangler dev` in `server/`, then open the game w
 | `src/characters.js` | all characters, in the match and in the menu |
 | `src/showcase.js` | the menu stage |
 | `src/net.js`, `server/` | co-op rooms |
+| `src/audio.js`, `sounds/` | sound effects, voices, ambience |
 | `src/main.js` | match rules, input, frame loop |
 
 ### Replacing an in-game character with a 3D model

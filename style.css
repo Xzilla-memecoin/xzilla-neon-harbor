@@ -58,3 +58,4 @@ input[type=text]{width:100%;padding:9px 11px;font:inherit;font-weight:600;color:
 #gname2{display:block;font:18px var(--disp);letter-spacing:.06em;color:var(--g)}#gname2:empty{display:none}
 .seg.maps{display:grid;grid-template-columns:1fr 1fr 1fr}.seg.maps button{padding:7px 4px;font-size:14px}
 .duo{display:flex;gap:8px;margin-top:16px}.duo button{margin:0;flex:1}
+.credit{position:absolute;right:16px;bottom:10px;font-size:12px;opacity:.55}

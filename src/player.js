@@ -1,6 +1,6 @@
 // The human: mouse look, WASD, sprint, crouch, slide, jump, climb, weapons.
 import { GUNS } from './weapons.js';
-import { gunshot, sfx } from './audio.js';
+import { gunshot, sfx, bark } from './audio.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), RAD = Math.PI / 180;
 
 export class Player {
@@ -21,7 +21,7 @@ export class Player {
   }
   get needsAmmo() { return this.nades < 2 || this.slots.some(id => { const g = GUNS[id], a = this.ammo[id]; return g.secret && !g.spare ? a.mag < g.mag * 0.7 : a.spare < g.spare; }); }
   give(id, mag = GUNS[id].mag, spare = GUNS[id].spare) { this.slots[2] = id; this.ammo[id] = { mag, spare }; this.cur = null; this.equip(id); }
-  startReload() { const a = this.ammo[this.cur]; if (this.reloading || a.mag >= this.gun.mag || a.spare <= 0 || this.throwing > 0) return; this.reloading = true; this.reloadT = 0; this.snd = 0; }
+  startReload() { const a = this.ammo[this.cur]; if (this.reloading || a.mag >= this.gun.mag || a.spare <= 0 || this.throwing > 0) return; this.reloading = true; this.reloadT = 0; this.snd = 0; bark('me_reload', null, 0.4, 9); }
   dir(spread = 0) { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * spread * RAD, y = this.yaw + this.ky + Math.cos(a) * r, p = this.pitch + this.kx + Math.sin(a) * r; return { x: -Math.sin(y) * Math.cos(p), y: Math.sin(p), z: -Math.cos(y) * Math.cos(p) }; }
   spread() { const g = this.gun, mv = clamp(this.hspeed / 5, 0, 1.3), hip = g.hip * (1 + mv * 0.45 + (this.grounded ? 0 : 0.7) - (this.h < 1.5 ? 0.25 : 0)) + this.bloom; return hip + (g.ads * (1 + mv * 0.4) - hip) * Math.pow(this.ads, 1.5); }
 
@@ -63,8 +63,8 @@ export class Player {
     if (K.hitR) this.startReload();
     if (this.reloading) { this.reloadT += dt / g.reload; if (!this.snd && this.reloadT > 0.14) { this.snd = 1; sfx(g.pump && !g.scope ? 'pump' : 'magout'); } if (this.snd === 1 && this.reloadT > 0.66) { this.snd = 2; sfx('magin'); } if (this.reloadT >= 1) { const n = Math.min(g.mag - am.mag, am.spare); am.mag += n; am.spare -= n; this.reloading = false; this.reloadT = 0; } }
     if (K.hitV && this.melee <= 0) { this.melee = 1; this.reloading = false; this.reloadT = 0; sfx('claw'); G.claw(this); }
-    if (K.hitG && this.nades > 0 && this.throwing <= 0) { this.nades--; this.throwing = 1; this.reloading = false; this.reloadT = 0; sfx('pin'); const d = this.dir(), e = this.eye(); G.grenade(this, { x: e.x + d.x * 0.4, y: e.y, z: e.z + d.z * 0.4 }, { x: d.x * 17 + this.v.x * 0.5, y: d.y * 17 + 3.2, z: d.z * 17 + this.v.z * 0.5 }); }
-    if (g.spin) this.spin = clamp((this.spin || 0) + (mouse.left ? dt : -dt) / g.spin, 0, 1); else this.spin = 0;
+    if (K.hitG && this.nades > 0 && this.throwing <= 0) { this.nades--; this.throwing = 1; this.reloading = false; this.reloadT = 0; sfx('pin'); bark('me_frag', null, 0.7, 5); const d = this.dir(), e = this.eye(); G.grenade(this, { x: e.x + d.x * 0.4, y: e.y, z: e.z + d.z * 0.4 }, { x: d.x * 17 + this.v.x * 0.5, y: d.y * 17 + 3.2, z: d.z * 17 + this.v.z * 0.5 }); }
+    if (g.spin && mouse.left && !this.spin && am.mag > 0) sfx('spin'); if (g.spin) this.spin = clamp((this.spin || 0) + (mouse.left ? dt : -dt) / g.spin, 0, 1); else this.spin = 0;
     const trig = (g.auto ? mouse.left : mouse.hitLeft) && (!g.spin || this.spin >= 1); if (mouse.hitLeft) this.wantFire = 0.14; this.wantFire = (this.wantFire || 0) - dt;
     if ((trig || (!g.auto && this.wantFire > 0)) && this.cool <= 0 && this.melee <= 0.35 && this.throwing <= 0.3 && !this.climb && this.view.sp < 0.35) {
       if (am.mag <= 0) { if (mouse.hitLeft) sfx('dry'); this.startReload(); this.cool = 0.15; }

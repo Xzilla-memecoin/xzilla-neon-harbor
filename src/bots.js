@@ -1,7 +1,7 @@
 // Computer players: soldiers for both teams, plus the four bosses.
 import { Character, CAST } from './characters.js';
 import { GUNS } from './weapons.js';
-import { gunshot, sfx } from './audio.js';
+import { gunshot, sfx, bark, bossSay } from './audio.js';
 
 export const LEVELS = {                                            // how good the enemy soldiers are
   easy: { react: 0.75, err: 6.5, settle: 0.9, least: 3.2, wild: 0.6, dmg: 0.42, turn: 4.5 },
@@ -58,7 +58,7 @@ export class Soldier extends Body {
       const c = f.chest(), d = Math.hypot(c.x - e.x, c.z - e.z), a = Math.abs(wrap(yawTo(this.p, f.p) - this.yaw)); if (d > 62 || (a > 1.15 && d > 3.5 && f !== this.foe && !(this.hurtBy === f && this.lastHurt < 1.5))) continue;
       const s = d + (f === this.foe ? -8 : 0) + a * 5; if (s < bs && (this.g.phys.sees(e, c) || this.g.phys.sees(e, f.eye()))) { bs = s; best = f; }
     }
-    if (best) { if (best !== this.foe) { this.aimed = -this.lv.react * rnd(0.8, 1.35); this.strafe = pick([-1, 1]); this.duck = Math.random() < 0.25; if (this.lv.wild) { this.fresh = true; this.burst = 0; } } this.foe = best; this.memory = { x: best.p.x, z: best.p.z, t: 5 }; }
+    if (best) { if (best !== this.foe) { if (this.team === 1) bark('scam_see', this.p, 0.3, 8); this.aimed = -this.lv.react * rnd(0.8, 1.35); this.strafe = pick([-1, 1]); this.duck = Math.random() < 0.25; if (this.lv.wild) { this.fresh = true; this.burst = 0; } } this.foe = best; this.memory = { x: best.p.x, z: best.p.z, t: 5 }; }
     else { if (this.foe && !this.path) this.path = null; this.foe = null; }
   }
   update(dt) {
@@ -110,7 +110,7 @@ const BOSS = {
 };
 export class Boss extends Body {
   constructor(game, id, hard = 1) { const c = BOSS[id]; super(game, id, 1, { scale: c.scale }); this.c = c; this.boss = true; this.maxHp = this.hp = c.hp * hard; this.cool = 2.5; this.act = null; this.fireT = 0; this.line = c.line; this.i = 0; }
-  spawn(s) { this.place(s); this.alive = true; this.ch.root.visible = true; this.shield = 0; sfx('roar', null, 1); }
+  spawn(s) { this.place(s); this.alive = true; this.ch.root.visible = true; this.shield = 0; this.g.bossIn(this); }
   target() { let b = null, d = 1e9; for (const f of this.foes()) { const k = Math.hypot(f.p.x - this.p.x, f.p.z - this.p.z) * (f.isPlayer || f.human ? 0.75 : 1); if (k < d) { d = k; b = f; } } return b; }
   update(dt) {
     if (!this.alive) return this.corpse(dt); const G = this.g, C = this.c, f = this.target(), rage = this.hp < this.maxHp * 0.4 ? 1.35 : 1; let want = { x: 0, z: 0 }, wind = 0; this.seen = 1;
@@ -122,11 +122,11 @@ export class Boss extends Body {
         else if (a.t >= a.w && !a.done) { a.done = 1; this[a.k](f); } if (this.act && a.t > a.w + 0.35 && a.k !== 'charge') this.act = null;
       } else {
         if ((this.repath -= dt) < 0) { this.repath = 0.8; d > C.keep || !sees ? this.goTo(f.p) : (this.path = null); } want = this.follow(C.speed * rage, dt); if (sees && d < C.keep) want = { x: Math.cos(this.yaw) * 1.6 * Math.sin(this.ch.t * 0.2), z: -Math.sin(this.yaw) * 1.6 * Math.sin(this.ch.t * 0.2) };
-        if ((this.cool -= dt * rage) < 0) { let k = C.moves[this.i++ % C.moves.length]; if (d < 4.6 && C.moves.includes('slam')) k = 'slam'; else if (k === 'slam' && d > 7) k = C.moves.find(m => m !== 'slam' && m !== 'charge') || 'charge'; if (!sees && k !== 'blink') { this.cool = 0.3; } else { this.act = { k, t: 0, w: { charge: 0.75, slam: 0.6, blink: 0.3, ring: 0.7 }[k] || 0.45, hit: new Set() }; this.cool = C.rate * rnd(0.85, 1.2); if (k === 'charge' || k === 'slam') { sfx('roar', this.p, 0.8); G.net?.ev('ro', G.net.id(this)); } } }
+        if ((this.cool -= dt * rage) < 0) { let k = C.moves[this.i++ % C.moves.length]; if (d < 4.6 && C.moves.includes('slam')) k = 'slam'; else if (k === 'slam' && d > 7) k = C.moves.find(m => m !== 'slam' && m !== 'charge') || 'charge'; if (!sees && k !== 'blink') { this.cool = 0.3; } else { this.act = { k, t: 0, w: { charge: 0.75, slam: 0.6, blink: 0.3, ring: 0.7 }[k] || 0.45, hit: new Set() }; this.cool = C.rate * rnd(0.85, 1.2); if (k === 'charge' || k === 'slam') { sfx('roar_' + this.id, this.p, 0.8); bossSay(this.id, 'hey', this.p, 0.4); G.net?.ev('ro', G.net.id(this)); } } }
       }
     }
     if (f && !this.act && !G.phys.sees(this.eye(), f.chest()) && (this.speed || 0) < 0.4) { if ((this.lost = (this.lost || 0) + dt) > 5) { this.lost = 0; this.blink(f); } } else this.lost = 0;   // cannot get to the player: show up somewhere else
-    this.walk(want, dt, this.act?.k === 'charge' ? 30 : 8); if ((this.stepT -= dt * (this.speed || 0)) < 0 && !CAST[this.id].hover) { this.stepT = 2.6; sfx('land', this.p, 1.4); const q = G.player; Math.hypot(q.p.x - this.p.x, q.p.z - this.p.z) < 10 && G.shake(0.08); }
+    this.walk(want, dt, this.act?.k === 'charge' ? 30 : 8); if ((this.stepT -= dt * (this.speed || 0)) < 0 && !CAST[this.id].hover) { this.stepT = 2.6; sfx('stomp', this.p, 1.4); const q = G.player; Math.hypot(q.p.x - this.p.x, q.p.z - this.p.z) < 10 && G.shake(0.08); }
     this.draw(dt, { windup: wind });
   }
   fan(f, n, fan, lob) {

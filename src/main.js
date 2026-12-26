@@ -17,7 +17,7 @@ import { Showcase } from './showcase.js';
 import { HUD } from './hud.js';
 import { SECRETS, hideouts, findModel } from './finds.js';
 import { Net, Puppet, cleanCode, codeFromLink } from './net.js';
-import { initAudio, setVolume, setEar, sfx, gunshot } from './audio.js';
+import { initAudio, setVolume, setEar, setPlace, sfx, gunshot, say, bark, bossSay, heard } from './audio.js';
 
 const $ = id => document.getElementById(id), TEST = new URLSearchParams(location.search).has('test'), pick = a => a[Math.floor(Math.random() * a.length)];
 const store = { get: () => { try { return JSON.parse(localStorage.xzfps || '{}'); } catch (_) { return {}; } }, set: o => { try { localStorage.xzfps = JSON.stringify(o); } catch (_) {} } };
@@ -43,10 +43,12 @@ class Game {
   resize() { const w = innerWidth, h = innerHeight, hi = opt.gfx === 'high', pr = hi ? Math.min(devicePixelRatio, 1.5) : Math.min(devicePixelRatio, 1) * 0.85; this.renderer.setPixelRatio(pr); this.renderer.setSize(w, h); this.composer.setPixelRatio(pr); this.composer.setSize(w, h); this.camera.aspect = this.gunCam.aspect = w / h; this.gunCam.updateProjectionMatrix(); this.camera.updateProjectionMatrix(); this.fx.pts.material.uniforms.h.value = h * pr * 0.75; this.bloom.enabled = hi; this.stage.fit(w, h); this.world.sun.castShadow = hi || opt.gfx === 'medium'; }
 
   setMap(id) {                                                     // swaps the whole place: layout, paths, looks, radar
+    setPlace(id);
     if (!MAPS[id]) id = 'harbor'; if (this.map?.id === id) return; this.world?.dispose(); this.map = buildMap(id); this.phys = new Physics(this.map); this.world = buildWorld(this.map, this.scene, this.renderer); if (!this.fx) return;
     this.fx.phys = this.phys; this.fx.dec.count = this.fx.dn = 0; this.hud.setMap(this.map); this.gunScene.environment = this.scene.environment; this.world.sun.castShadow = opt.gfx !== 'low'; this.renderer.compile(this.scene, this.camera);
   }
   // for the menu: shows the loading screen first, because building a map freezes the page for a moment
+  bossIn(b) { sfx('roar_' + b.id, null, 1); this.later.push({ t: 1.7, f: () => bossSay(b.id, 'in', null) }); }
   async loadMap(id) { if (this.map.id === id) return; $('load').textContent = `LOADING ${MAPS[id].name}…`; $('load').hidden = false; await new Promise(r => setTimeout(r, 40)); this.setMap(id); $('load').hidden = true; }
 
   // ---------------------------------------------------------------- input
@@ -91,10 +93,10 @@ class Game {
       this.match = { kind: 'tdm', s: [0, 0], goal: 50, time: 600, queue: [] }; this.hunt = 0.55;
       [['RUGGER', 'rugger', 'smg'], ['FUDSTER', 'fudster', 'ar'], ['KOL', 'kol', 'ar'], ['SNAKE', 'snake', 'sniper'], ['PONZI', 'rugger', 'shotgun']].forEach(([name, id, gun]) => add(id, 1, { name, gun }));
       const c = [0, 0]; for (const a of this.actors) { const s = this.map.spawns.filter(s => s.team === a.team)[c[a.team]++]; a.isPlayer ? a.spawn(s, opt.gun) : a.spawn(s); a.shield = 3; }
-      this.hud.banner(this.map.call, 'First crew to 50 kills', 3.2);
+      this.hud.banner(this.map.call, 'First crew to 50 kills', 3.2); say('call_' + this.map.id, 3);
     } else {
       this.match = { kind: 'boss', s: [0, 0], wave: 0, lives: (opt.level === 'easy' ? 5 : 3) + pals.length * 2, cap: 5 + pals.length * 2, queue: [], size: 1, rest: 2.5, t: 0 }; this.hunt = 1; P.spawn(this.map.spawns[1], opt.gun);
-      this.hud.banner('BOSS RUSH', 'Survive 12 waves. A boss every third.', 3.2);
+      this.hud.banner('BOSS RUSH', 'Survive 12 waves. A boss every third.', 3.2); say('call_boss', 3);
     }
     this.net?.began(); pals.forEach(p => this.addFriend(p, this.map.spawns[p.id + 1])); this.fill(true); this.hide(); this.go();   // friends start side by side
   }
@@ -111,7 +113,7 @@ class Game {
   // ---------------------------------------------------------------- co-op
   startFriend(kind, map) {                                              // a friend's screen: the host runs the match, this only prepares the stage
     initAudio(); setVolume(opt.vol); this.wipe(); this.setMap(map); const P = this.fresh(); this.match = { kind, s: [0, 0], goal: 50, time: 600, wave: 0, lives: 3, cap: 5, size: 1, queue: [] }; P.nid = undefined; P.spawn(this.map.spawns[1], opt.gun); this.lock();
-    this.hud.banner(kind === 'tdm' ? this.map.call : 'BOSS RUSH', kind === 'tdm' ? 'First crew to 50 kills' : 'Survive 12 waves. A boss every third.', 3.2); this.go();
+    this.hud.banner(kind === 'tdm' ? this.map.call : 'BOSS RUSH', kind === 'tdm' ? 'First crew to 50 kills' : 'Survive 12 waves. A boss every third.', 3.2); say(kind === 'tdm' ? 'call_' + map : 'call_boss', 3); this.go();
   }
   addFriend(p, at = this.spawnPoint(0)) {
     const tint = p.id === 1 ? 3 : p.id === 2 ? 4 : 1, a = p.actor = new Puppet(this, { id: 'xrider', team: 0, name: p.name, gun: p.gun, tint, hp: 100, human: 1 }, p.clock); a.tint = tint; a.auth = true; a.peer = p;
@@ -149,8 +151,8 @@ class Game {
     }
   }
   waiting(out) { const w = this.player.wait, late = out && w <= 0; $('rlab').textContent = late ? 'BACK AT THE' : 'BACK IN'; $('rtime').textContent = late ? 'NEXT WAVE' : Math.max(1, Math.ceil(w)); }
-  cleared() { const P = this.player; P.score += 250; this.hud.pop('WAVE CLEARED', 250, 1); sfx('win', null, 0.6); for (const id of P.slots) if (P.alive && !GUNS[id].secret) P.ammo[id].spare = GUNS[id].spare; P.nades = 2; }
-  waveCall(w, n, boss, line) { if (boss) this.hud.banner(boss, `"${line}"`, 4, 'bad'); else { this.hud.banner(`WAVE ${w}`, `${n} scammers incoming`, 2.4); sfx('go', null, 0.7); } }
+  cleared() { const P = this.player; P.score += 250; this.hud.pop('WAVE CLEARED', 250, 1); sfx('ready', null, 0.8); say('cleared', 2); for (const id of P.slots) if (P.alive && !GUNS[id].secret) P.ammo[id].spare = GUNS[id].spare; P.nades = 2; }
+  waveCall(w, n, boss, line) { if (boss) { this.hud.banner(boss, `"${line}"`, 4, 'bad'); say('boss_in', 3); } else { say('wave_' + w, 2); this.hud.banner(`WAVE ${w}`, `${n} scammers incoming`, 2.4); sfx('go', null, 0.7); } }
   nextWave() {
     for (const a of this.actors) if (!a.alive && (a.isPlayer || a.human)) a.again = 1;   // whoever ran out of lives is back for the new wave
     const M = this.match, w = ++M.wave, lv = LEVELS[opt.level], n = 3 + Math.floor(w * 1.35), boss = w % 3 ? null : ['rugboss', 'neon', 'titan', 'drill'][w / 3 - 1], kinds = [['rugger', 'smg'], ['fudster', 'ar'], ['kol', 'shotgun'], ['snake', 'sniper'], ['rugger', 'pistol']];
@@ -160,7 +162,7 @@ class Game {
   }
   finish(win, draw) {
     if (this.net?.host) { this.net.ev('end', !!win, !!draw); if (this.net.peers.size) this.net.report(); this.net.background(false); } this.paused = false; $('again').hidden = !!this.net?.guest;
-    this.state = 'end'; if (document.pointerLockElement) document.exitPointerLock(); const P = this.player, M = this.match, xp = P.score + (win ? 500 : 150); opt.xp += xp; save(); sfx(win ? 'win' : 'lose'); $('etitle').textContent = draw ? 'DRAW' : win ? 'VICTORY' : 'DEFEAT'; $('end').className = 'screen ' + (win ? 'won' : 'lost');
+    this.state = 'end'; if (document.pointerLockElement) document.exitPointerLock(); const P = this.player, M = this.match, xp = P.score + (win ? 500 : 150); opt.xp += xp; save(); sfx(win ? 'win' : 'lose'); say(draw ? 'draw' : win ? 'won' : 'lost', 4); $('etitle').textContent = draw ? 'DRAW' : win ? 'VICTORY' : 'DEFEAT'; $('end').className = 'screen ' + (win ? 'won' : 'lost');
     $('esub').textContent = M.kind === 'tdm' ? `${M.s[0]} : ${M.s[1]}` : win ? 'All four bosses are down.' : `You reached wave ${M.wave} of 12.`; $('estats').innerHTML = [['KILLS', P.kills], ['DEATHS', P.deaths], ['HEADSHOTS', P.heads], ['BEST STREAK', P.best], ['ACCURACY', Math.round(this.shotsHit / Math.max(1, this.shotsFired) * 100) + '%'], ['XP EARNED', '+' + xp]].map(([a, b]) => `<div><b>${b}</b><span>${a}</span></div>`).join(''); this.hud.show(false); $('respawn').hidden = true; this.screen('end');
   }
 
@@ -198,12 +200,13 @@ class Game {
     if (by && by !== a) { by.kills++; if (!by.isPlayer && !by.human) by.score += 100; if (M.kind === 'tdm') M.s[by.team]++; } else if (M.kind === 'tdm') M.s[1 - a.team]++;
     const c = a.chest(); if (a.team === 1) { this.fx.coinsOut(c, a.boss ? 90 : 9); this.fx.burst(c, a.boss ? 90 : 16, a.boss ? 9 : 4, 0.6, 0.12, [2, 0.6, 2.4], { g: 5, drag: 1 }); }
     if (a.isPlayer) { a.alive = false; a.wait = 3.5; a.best = Math.max(a.best, a.streak); a.streak = 0; this.multi = 0; this.killer = by !== a ? by : null; if (M.kind === 'boss') M.lives--; this.deathCam = { p: a.eye(), t: 0 }; $('rby').textContent = by && by !== a ? `TAKEN DOWN BY ${by.name}` : 'YOU WENT DOWN'; $('respawn').hidden = false; return; }
-    if (a.human) { a.wait = 3.5; if (M.kind === 'boss') M.lives--; } a.die(by ? by.p : null); if (a.boss) { sfx('roar', null, 1); this.fx.explode(c, 7); sfx('boom'); this.shake(0.8); this.hud.banner(`${a.name} IS DOWN`, 'The savings are back. +1 life', 3.5); if (M.kind === 'boss') M.lives = Math.min(M.cap || 5, M.lives + 1); for (const o of this.actors) if (o.team === 1 && !o.boss && o.alive) o.hp = Math.min(o.hp, 40); }
+    if (a.human) { a.wait = 3.5; if (M.kind === 'boss') M.lives--; } a.die(by ? by.p : null); if (a.boss) { sfx('roar_' + a.id, null, 1); bossSay(a.id, 'out', null); this.later.push({ t: 1.8, f: () => say('boss_out', 3) }); this.fx.explode(c, 7); sfx('boom'); this.shake(0.8); this.hud.banner(`${a.name} IS DOWN`, 'The savings are back. +1 life', 3.5); if (M.kind === 'boss') M.lives = Math.min(M.cap || 5, M.lives + 1); for (const o of this.actors) if (o.team === 1 && !o.boss && o.alive) o.hp = Math.min(o.hp, 40); }
+    if (a.team === 1 && !a.boss) sfx('die', c, 1.1); if (a.team === 1 && by?.team === 0 && !by.isPlayer && !by.human) bark('crew_kill', by.p, 0.4, 7);
     if (a.team === 1 && !this.net?.guest && (Math.random() < 0.6 || a.boss)) { this.drop(a.p); this.net?.ev('d', a.p.x, a.p.z); }
     if (by === P) {
       P.streak++; P.best = Math.max(P.best, P.streak); let pts = a.boss ? 1000 : 100; sfx('kill'); this.hud.pop(a.boss ? 'BOSS SMASHED' : `${a.name} BUSTED`, pts, 1); const extra = (t, n, m) => { pts += n; this.hud.pop(t, n); m && this.hud.medal(t); };
-      if (x.head) { P.heads++; extra('HEADSHOT', 50, 1); } if (x.dist > 32) extra('LONG SHOT', 50, 1); if (x.how === 'CLAW') extra('CLAWED', 50, 1); if (this.t - (this.lastKill ?? -99) < 4) { this.multi++; extra(['', 'DOUBLE SMASH', 'TRIPLE SMASH', 'RAMPAGE'][Math.min(3, this.multi)], 50 * this.multi, 1); } else this.multi = 0; this.lastKill = this.t; P.score += pts;
-      this.STREAKS.forEach((s, i) => { if (P.streak === s.need || (P.streak > 8 && (P.streak - s.need) % 10 === 0)) { this.ready[i]++; this.hud.banner(s.name + ' READY', `Press ${s.key}`, 2.2); sfx('ready'); } });
+      if (x.head) { P.heads++; extra('HEADSHOT', 50, 1); } if (x.dist > 32) extra('LONG SHOT', 50, 1); if (x.how === 'CLAW') extra('CLAWED', 50, 1); if (this.t - (this.lastKill ?? -99) < 4) { this.multi++; extra(['', 'DOUBLE SMASH', 'TRIPLE SMASH', 'RAMPAGE'][Math.min(3, this.multi)], 50 * this.multi, 1); say('smash_' + Math.min(4, this.multi + 1), 2); } else this.multi = 0; this.lastKill = this.t; P.score += pts;
+      this.STREAKS.forEach((s, i) => { if (P.streak === s.need || (P.streak > 8 && (P.streak - s.need) % 10 === 0)) { this.ready[i]++; this.hud.banner(s.name + ' READY', `Press ${s.key}`, 2.2); sfx('ready'); say('streak_' + i, 2); } });
     }
   }
   // one pull of the trigger, whatever the weapon is
@@ -227,7 +230,7 @@ class Game {
     else if (kind === 'flame') { const s = 15; for (let i = 0; i < 4; i++) { const v = s * (0.75 + Math.random() * 0.4); F.puff(a.x, a.y, a.z, x / l * v + R() * 3, y / l * v + R() * 2.4 + 0.6, z / l * v + R() * 3, Math.min(0.62, l / s) * (0.7 + Math.random() * 0.4), 0.22, i ? [3, 1.1 + R() * 0.6, 0.2] : [3.2, 2.2, 0.8], 0.75, -2, 0.8, 4.5); } if (Math.random() < 0.3) F.puff(a.x + x * 0.7, a.y + y * 0.7 + 0.2, a.z + z * 0.7, 0, 1.3, 0, 0.9, 0.5, [0.14, 0.12, 0.12], 0.35, 0, 0, 1.5); }
   }
   claw(P) { const e = P.eye(), d = P.dir(), reach = P.rage ? 4 : 2.7; let b = null, bd = reach; for (const a of this.actors) if (a.alive && a.team !== P.team) { const c = a.chest(), dx = c.x - e.x, dy = Math.max(0, Math.abs(c.y - e.y) - a.h * 0.4), dz = c.z - e.z, l = Math.hypot(dx, dz), k = Math.max(0, l - a.r); if (k < bd && dy < 1.6 && (dx * d.x + dz * d.z) / (l || 1) > 0.55 && this.phys.sees(e, c)) { b = a; bd = k; } } if (b) { this.fx.burst(b.chest(), 14, 5, 0.3, 0.09, [1.4, 3, 0.5]); this.hurt(b, P.rage ? 260 : 120, P, { how: 'CLAW' }); } }
-  grenade(from, p, v, kind = 'frag') { if (kind !== 'frag' && !from.isPlayer) gunshot(kind === 'hole' ? 'hole' : 'launcher', p); if (this.net) { const c = [p.x, p.y, p.z, v.x, v.y, v.z].map(n => Math.round(n * 1000) / 1000); if (this.net.host) this.net.ev('n', this.net.id(from), ...c, kind); else if (from.isPlayer) this.net.ev('n', ...c, kind); } const m = this.shell(kind); m.position.set(p.x, p.y, p.z); this.scene.add(m); this.nades.push({ from, p, v, kind, t: { frag: 2.1, rocket: 4, sticky: 8, hole: 0.85 }[kind], m }); }
+  grenade(from, p, v, kind = 'frag') { if (kind !== 'frag' && !from.isPlayer) gunshot(kind === 'rocket' ? 'launcher' : kind, p); if (this.net) { const c = [p.x, p.y, p.z, v.x, v.y, v.z].map(n => Math.round(n * 1000) / 1000); if (this.net.host) this.net.ev('n', this.net.id(from), ...c, kind); else if (from.isPlayer) this.net.ev('n', ...c, kind); } const m = this.shell(kind); m.position.set(p.x, p.y, p.z); this.scene.add(m); this.nades.push({ from, p, v, kind, t: { frag: 2.1, rocket: 4, sticky: 8, hole: 0.85 }[kind], m }); }
   shell(kind) {
     const S = this.shells ||= { frag: [new T.IcosahedronGeometry(0.085, 1), this.nadeMat], rocket: [new T.CapsuleGeometry(0.06, 0.34, 4, 12).rotateX(Math.PI / 2), new T.MeshStandardMaterial({ color: '#d9dbe0', emissive: '#ff5a1f', emissiveIntensity: 0.6, roughness: 0.4 })], sticky: [new T.IcosahedronGeometry(0.11, 1), new T.MeshStandardMaterial({ color: '#ffc933', emissive: '#ff9a00', emissiveIntensity: 0.9, roughness: 0.4 })], hole: [new T.SphereGeometry(0.16, 20, 14), new T.MeshBasicMaterial({ color: '#050208' })], halo: [new T.TorusGeometry(1, 0.05, 10, 56), new T.MeshBasicMaterial({ color: new T.Color('#b04dff').multiplyScalar(2.4) })] };
     const m = new T.Mesh(...S[kind]); m.castShadow = kind !== 'hole'; if (kind === 'hole') { const r = m.halo = new T.Mesh(...S.halo); r.scale.setScalar(0.22); r.rotation.x = 1.2; m.add(r); } return m;
@@ -247,8 +250,8 @@ class Game {
       else if (w || a) { if (n.kind === 'hole') n.t = 0; else { n.stuck = 1; n.t = 1.25; if (a) { const c = a.chest(); n.on = a; n.off = { x: p.x - c.x, y: p.y - c.y, z: p.z - c.z }; } } sfx('bounce', p, 1); }
     }
     n.m.position.set(p.x, p.y, p.z);
-    if (n.kind === 'sticky') { n.m.scale.setScalar(n.stuck ? 1 + 0.35 * Math.abs(Math.sin(n.t * n.t * 9)) : 1); if (n.stuck && Math.floor(n.t * 5) !== n.beep) { n.beep = Math.floor(n.t * 5); sfx('dry', p, 0.7); } if (n.t <= 0) { this.blast(p, 4.8, 160, n.from, 'STICKY BAG', 0.45); return true; } }
-    if (n.kind === 'hole' && n.t <= 0) { n.open = 1; n.t = 3.2; p.y = Math.max(p.y, this.phys.ground(p.x, p.y, p.z, 0.1) + 1.1); n.m.position.y = p.y; sfx('roar', p, 0.7); }
+    if (n.kind === 'sticky') { n.m.scale.setScalar(n.stuck ? 1 + 0.35 * Math.abs(Math.sin(n.t * n.t * 9)) : 1); if (n.stuck && Math.floor(n.t * 5) !== n.beep) { n.beep = Math.floor(n.t * 5); sfx('beep', p, 0.9); } if (n.t <= 0) { this.blast(p, 4.8, 160, n.from, 'STICKY BAG', 0.45); return true; } }
+    if (n.kind === 'hole' && n.t <= 0) { n.open = 1; n.t = 3.2; p.y = Math.max(p.y, this.phys.ground(p.x, p.y, p.z, 0.1) + 1.1); n.m.position.y = p.y; sfx('void', p, 1.2); }
     return false;
   }
 
@@ -266,7 +269,7 @@ class Game {
     const i = this.finds.indexOf(f); if (i < 0) return; this.scene.remove(f.m); this.finds.splice(i, 1); this.net?.ev('ft', f.n, this.net.id(who), f.id, f.mag, f.spare); if (who === this.player) this.got(f.id, f.mag, f.spare);
     if (old && old[1] + old[2] > 0) this.addFind(++this.fid, old[0], f.p.x, f.p.y, f.p.z, old[1], old[2]); else this.later.push({ t: f.id === 'ammo' ? 14 : 20, f: () => this.hideOne(f.id === 'ammo' ? 'ammo' : null) });
   }
-  got(id, mag, spare) { const P = this.player; if (!P.alive) return; if (id === 'ammo') { P.refill(); sfx('pickup'); this.hud.pop('AMMO FULL', 0, 1); return; } P.give(id, mag, spare); sfx('ready'); this.hud.banner(GUNS[id].name, GUNS[id].tip, 2.8); }
+  got(id, mag, spare) { const P = this.player; if (!P.alive) return; if (id === 'ammo') { P.refill(); sfx('pickup'); this.hud.pop('AMMO FULL', 0, 1); return; } P.give(id, mag, spare); sfx('ready'); say('got_' + id, 1); this.hud.banner(GUNS[id].name, GUNS[id].tip, 2.8); }
   lookForFinds(dt) {
     const P = this.player; this.near = null; for (const f of [...this.finds]) {
       if (f.id !== 'ammo') { f.m.gun.rotation.y += dt * 1.5; f.m.gun.position.y = 0.78 + Math.sin(this.t * 2.2 + f.n) * 0.07; } if (!P.alive) continue;
@@ -284,11 +287,11 @@ class Game {
     const P = this.player; if (!P.alive || this.ready[i] <= 0) return; const s = this.STREAKS[i];
     if (i === 0) { this.scan = 22; sfx('scan'); }
     if (i === 1) { const w = this.phys.ray(P.eye(), P.dir(), 120), d = P.dir(), e = P.eye(); if (!w) return; this.strike({ x: e.x + d.x * w.t, z: e.z + d.z * w.t }, P); }
-    if (i === 2) { P.rage = 14; P.maxHp = 260; P.hp = 260; if (this.net?.guest) this.net.ev('r'); sfx('roar'); this.shake(0.7); this.fx.ring(P.p, 6, '#8dff2a', 0.6); }
+    if (i === 2) { P.rage = 14; P.maxHp = 260; P.hp = 260; if (this.net?.guest) this.net.ev('r'); sfx('rage'); this.shake(0.7); this.fx.ring(P.p, 6, '#8dff2a', 0.6); }
     this.ready[i]--; this.hud.banner(s.name, ['Enemies show on radar', 'Incoming on your mark', 'Stronger, faster, tougher'][i], 1.8);
   }
   strike(c, P) {
-    if (this.net?.host) this.net.ev('st', this.net.id(P), c.x, c.z); else if (P.isPlayer) this.net?.ev('st', c.x, c.z); sfx('roar', null, 0.7); for (let n = 0; n < 6; n++) this.later.push({ t: 1.1 + n * 0.22, f: () => { const a = Math.random() * 6.28, r = n ? 1.5 + Math.random() * 4.5 : 0, x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r, y = this.phys.ground(x, 9, z, 0.1); this.fx.tracer({ x: x - 12, y: 50, z: z + 8 }, { x, y, z }); this.blast({ x, y: y + 0.2, z }, 6, 170, P, 'CLAW STRIKE', 0.25); } }); this.fx.ring({ x: c.x, y: 0.05, z: c.z }, 7, '#8dff2a', 1.1);
+    if (this.net?.host) this.net.ev('st', this.net.id(P), c.x, c.z); else if (P.isPlayer) this.net?.ev('st', c.x, c.z); sfx('strike', null, 0.9); for (let n = 0; n < 6; n++) this.later.push({ t: 1.1 + n * 0.22, f: () => { const a = Math.random() * 6.28, r = n ? 1.5 + Math.random() * 4.5 : 0, x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r, y = this.phys.ground(x, 9, z, 0.1); this.fx.tracer({ x: x - 12, y: 50, z: z + 8 }, { x, y, z }); this.blast({ x, y: y + 0.2, z }, 6, 170, P, 'CLAW STRIKE', 0.25); } }); this.fx.ring({ x: c.x, y: 0.05, z: c.z }, 7, '#8dff2a', 1.1);
   }
 
   // ---------------------------------------------------------------- moving things that are not characters
@@ -300,16 +303,21 @@ class Game {
       s.t -= dt; s.v.y -= s.grav * dt; if (s.home && s.target?.alive) { const c = s.target.chest(), l = Math.hypot(c.x - s.p.x, c.y - s.p.y, c.z - s.p.z) || 1, k = s.home * dt; for (const a of ['x', 'y', 'z']) s.v[a] += ((c[a] - s.p[a]) / l * 21 - s.v[a]) * k; }
       const l = Math.hypot(s.v.x, s.v.y, s.v.z), d = { x: s.v.x / l, y: s.v.y / l, z: s.v.z / l }, w = this.phys.ray(s.p, d, l * dt + s.r); let boom = !!w || s.t <= 0; for (const a of this.actors) if (a.alive && a.team !== s.from.team) { const c = a.chest(); if (Math.hypot(c.x - s.p.x, (c.y - s.p.y) * 0.6, c.z - s.p.z) < s.r + 0.5) boom = true; }
       s.p.x += s.v.x * dt; s.p.y += s.v.y * dt; s.p.z += s.v.z * dt; s.m.position.set(s.p.x, s.p.y, s.p.z); if (Math.random() < 0.6) this.fx.puff(s.p.x, s.p.y, s.p.z, 0, 0.3, 0, 0.35, s.r * 1.5, s.col, 0.6, 0, 0, -0.6);
-      if (boom) { this.fx.burst(s.p, 18, 6, 0.4, 0.2, s.col, { drag: 3 }); this.fx.light(s.p, s.hex, 90); sfx('orb', s.p, 0.6); for (const a of this.actors) if (a.alive && a.team !== s.from.team) { const c = a.chest(), q = Math.hypot(c.x - s.p.x, (c.y - s.p.y) * 0.6, c.z - s.p.z); if (q < s.splash + 0.5) this.hurt(a, s.dmg * (1 - Math.max(0, q - 0.6) / (s.splash + 0.5)), s.from, {}); }
+      if (boom) { this.fx.burst(s.p, 18, 6, 0.4, 0.2, s.col, { drag: 3 }); this.fx.light(s.p, s.hex, 90); sfx('splash', s.p, 0.9); for (const a of this.actors) if (a.alive && a.team !== s.from.team) { const c = a.chest(), q = Math.hypot(c.x - s.p.x, (c.y - s.p.y) * 0.6, c.z - s.p.z); if (q < s.splash + 0.5) this.hurt(a, s.dmg * (1 - Math.max(0, q - 0.6) / (s.splash + 0.5)), s.from, {}); }
         if (s.pool) { const m = new T.Mesh(new T.CircleGeometry(1.7, 28), new T.MeshBasicMaterial({ color: s.hex, transparent: true, opacity: 0.45, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(s.p.x, this.phys.ground(s.p.x, s.p.y, s.p.z, 0.1) + 0.03, s.p.z); this.scene.add(m); this.pools.push({ m, t: s.pool, from: s.from, tick: 0, y: m.position.y }); } return true; }
     });
     cull(this.pools, o => { o.t -= dt; o.tick -= dt; o.m.material.opacity = Math.min(0.45, o.t * 0.4); if (Math.random() < 0.2) this.fx.puff(o.m.position.x + Math.random() * 2.4 - 1.2, o.y + 0.1, o.m.position.z + Math.random() * 2.4 - 1.2, 0, 0.9, 0, 0.7, 0.14, [1.2, 2.6, 0.2], 0.7); if (o.tick < 0) { o.tick = 0.4; for (const a of this.actors) if (a.alive && a.team !== o.from.team && Math.hypot(a.p.x - o.m.position.x, a.p.z - o.m.position.z) < 1.8 && Math.abs(a.p.y - o.y) < 0.6) this.hurt(a, 7, o.from, { how: 'ACID' }); } return o.t <= 0; });
     const P = this.player; cull(this.drops, d => { d.t -= dt; d.m.rotation.y += dt * 1.6; d.m.position.y = 0.32 + Math.sin(this.t * 3 + d.p.x) * 0.06; if (P.alive && Math.hypot(P.p.x - d.p.x, P.p.z - d.p.z) < 1.3 && P.p.y < 1) { const g = P.slots[0], a = P.ammo[g], n = Math.min(GUNS[g].mag, GUNS[g].spare - a.spare), pi = P.ammo.pistol, k = Math.min(12, GUNS.pistol.spare - pi.spare), b = P.nades < 2 && Math.random() < 0.35; if (n <= 0 && k <= 0 && !b) return d.t <= 0; a.spare += Math.max(0, n); pi.spare += Math.max(0, k); if (b) P.nades++; sfx('pickup'); this.hud.pop(b ? 'AMMO + FRAG' : 'AMMO', 0); return true; } return d.t <= 0; });
   }
 
+  // the announcer keeps an eye on the score
+  calls() {
+    const M = this.match; if (M.kind === 'boss') { if (M.lives === 1 && M.had > 1) say('last_life', 3); M.had = M.lives; return; }
+    const d = Math.sign(M.s[0] - M.s[1]); if (d && d !== M.led && this.t > 1) { if (M.led !== undefined && M.s[0] + M.s[1] > 5 && this.t > (M.told || 0)) { say(d > 0 ? 'lead' : 'behind', 1); M.told = this.t + 15; } M.led = d; } if (M.s[0] >= 40 && !M.near && M.s[0] < 46) { M.near = 1; say('nearly', 2); }
+  }
   step(dt) {
     const P = this.player, K = this.keys; this.t += dt; if (P.alive) P.update(dt, K, this.mouse, opt.sens); else this.mouse.dx = this.mouse.dy = 0; this.wantTake = K.hitE; for (const h of ['hitC', 'hitSpace', 'hitR', 'hitV', 'hitG', 'hitE']) K[h] = 0; this.mouse.hitLeft = false;
-    for (const a of [...this.actors]) if (!a.isPlayer) a.update(dt); this.things(dt); if (!this.net?.guest) this.rules(dt); else if (!P.alive) { P.wait -= dt; this.waiting(this.match.kind === 'boss' && this.match.lives <= 0); } if (P.alive && P.hp < 35 && (this.beat = (this.beat || 0) - dt) < 0) { this.beat = 0.95; sfx('heart'); }
+    for (const a of [...this.actors]) if (!a.isPlayer) a.update(dt); this.things(dt); if (!this.net?.guest) this.rules(dt); else if (!P.alive) { P.wait -= dt; this.waiting(this.match.kind === 'boss' && this.match.lives <= 0); } if (this.state === 'play') this.calls(); if (P.alive && P.hp < 35 && (this.beat = (this.beat || 0) - dt) < 0) { this.beat = 0.95; sfx('heart'); }
   }
   frame() {
     requestAnimationFrame(() => this.frame()); const now = performance.now(), raw = Math.min(0.1, (now - this.last) / 1000); this.last = now; if (this.manual) return; this.tick(raw);
@@ -329,5 +337,5 @@ class Game {
 }
 const now2 = () => performance.now() / 1000;
 
-try { await loadModels(); const g = new Game(); if (TEST) { window.game = g; window.opt = opt; } $('load').hidden = true; if (g.invited) g.screen('room'); }
+try { await loadModels(); const g = new Game(); if (TEST) { window.game = g; window.opt = opt; window.heard = heard; } $('load').hidden = true; if (g.invited) g.screen('room'); }
 catch (e) { console.error(e); $('load').textContent = 'The game could not start: ' + e.message + '. Try Chrome or Edge with hardware acceleration on.'; }
