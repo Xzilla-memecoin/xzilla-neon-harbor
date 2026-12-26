@@ -55,6 +55,9 @@ Sound effects and voices were made with [ElevenLabs](https://elevenlabs.io). `to
 | `src/audio.js`, `sounds/` | sound effects, voices, ambience |
 | `src/main.js` | match rules, input, frame loop |
 
+### Weapon models
+`models/weapons.json` lists the weapons that have a real 3D model; the others are built in code. `python tools/pack-weapon.py ar <folder>` turns a downloaded model into `models/weapons/ar.glb`. Add a recipe for each new weapon at the top of that file.
+
 ### Replacing an in-game character with a 3D model
 Put a GLB about 1.8 m tall, feet at zero, facing -Z in `models/`, then list it in `models/models.json`:
 ```json

@@ -1,6 +1,7 @@
 // Weapon numbers and models. All names and shapes are our own.
 import * as T from 'three';
 import { Kit } from './kit.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // dmg: [close, far], range: [full damage until, minimum from] in metres. spread in degrees. kick: camera climb per shot in degrees
 export const GUNS = {
@@ -85,6 +86,19 @@ function reflex(k, y, z) {
 
 const cache = {};
 const parts = id => cache[id] ||= (() => { const a = new Kit(), b = new Kit(); SHAPE[id].k(a); SHAPE[id].m(b); return { body: a.build(), mag: b.build() }; })();
+// real 3D models take the place of the built ones: models/weapons.json lists them, tools/pack-weapon.py makes the files
+export async function loadGuns() {
+  try {
+    const list = await (await fetch('models/weapons.json')).json(), loader = new GLTFLoader();
+    await Promise.all(Object.entries(list).map(async ([id, o]) => {
+      try {
+        const g = (await loader.loadAsync(`models/weapons/${id}.glb`)).scene, body = g.getObjectByName('body'), mag = g.getObjectByName('mag'); if (!SHAPE[id] || !body || !mag) throw new Error('needs the parts body and mag');
+        const m = body.material; mag.material = m; m.color.setScalar(o.bright || 1); m.emissiveIntensity = o.glow ?? 1; for (const t of [m.map, m.emissiveMap]) if (t) t.anisotropy = 8; for (const q of [body, mag]) q.castShadow = true;
+        const { bright, glow, ...where } = o; Object.assign(SHAPE[id], where); cache[id] = { body, mag };
+      } catch (e) { console.warn('weapon model', id, e.message); }   // the built one stays
+    }));
+  } catch (_) { /* no list, no models */ }
+}
 export function gunModel(id) { const g = new T.Group(), p = parts(id), m = p.mag.clone(); g.add(p.body.clone()); m.position.set(...SHAPE[id].mag); g.add(m); return g; }
 
 const handKit = () => {                                            // XRIDER's glove and sleeve
@@ -105,7 +119,7 @@ export class ViewModel {
     for (const id in GUNS) {
       const S = SHAPE[id], p = parts(id), grp = new T.Group(), mag = p.mag.clone(); grp.add(p.body.clone()); mag.position.set(...S.mag); grp.add(mag);
       const r = handKit(), l = handKit(); r.position.set(0.006, -0.055, 0.045); r.rotation.set(0.25, 0.1, -0.5); l.scale.x = -1; l.position.set(S.left[0] - 0.012, S.left[1] - 0.03, S.left[2]); l.rotation.set(0.5, -0.55, 0.35); grp.add(r, l);
-      if (id === 'ar' || id === 'smg') { const s = new T.Sprite(new T.SpriteMaterial({ map: this.dotTex, transparent: true, depthWrite: false, blending: T.AdditiveBlending })); s.scale.setScalar(0.02); s.position.set(0, S.sight, -0.09); grp.add(s); }
+      if (id === 'ar' || id === 'smg') { const s = new T.Sprite(new T.SpriteMaterial({ map: this.dotTex, transparent: true, depthWrite: false, blending: T.AdditiveBlending })); s.scale.setScalar(0.02); s.position.set(0, S.sight, S.dot ?? -0.09); grp.add(s); }
       grp.traverse(o => { o.castShadow = o.receiveShadow = false; }); grp.visible = false; grp.scale.setScalar(S.size || 1); this.pivot.add(grp); this.guns[id] = { grp, mag, l, lp: l.position.clone(), mp: mag.position.clone(), S };
     }
     this.pivot.add(this.flash);

@@ -8,7 +8,7 @@ import { buildMap, MAPS } from './map.js';
 import { Physics } from './physics.js';
 import { buildWorld } from './world.js';
 import { FX } from './fx.js';
-import { GUNS, ViewModel } from './weapons.js';
+import { GUNS, ViewModel, loadGuns } from './weapons.js';
 import { Player } from './player.js';
 import { Soldier, Boss, LEVELS, ALLY } from './bots.js';
 const CREW = 4, NPCS = [['HODLER', 'hodler', 'ar'], ['SPIKE', 'xrider', 'smg', 1], ['DIAMOND', 'hodler', 'sniper']];   // the player's team is always four
@@ -349,5 +349,5 @@ class Game {
 }
 const now2 = () => performance.now() / 1000;
 
-try { await loadModels(); const g = new Game(); if (TEST) { window.game = g; window.opt = opt; window.heard = heard; } $('load').hidden = true; if (g.invited) g.screen('room'); }
+try { await Promise.all([loadModels(), loadGuns()]); const g = new Game(); if (TEST) { window.game = g; window.opt = opt; window.heard = heard; } $('load').hidden = true; if (g.invited) g.screen('room'); }
 catch (e) { console.error(e); $('load').textContent = 'The game could not start: ' + e.message + '. Try Chrome or Edge with hardware acceleration on.'; }
