@@ -6,6 +6,7 @@ A first-person shooter for PC, played in the browser with mouse and keyboard. XR
 
 - **Team Deathmatch:** 5 v 5 against bots, first to 50
 - **Boss Rush:** 12 waves with Rug Boss, Neon Overlord, Toxic Titan and Drill Colossus
+- **Co-op:** create a room, send the link, and fight the Scam Syndicate with up to 3 friends in either mode
 - 5 weapons, 3 killstreak rewards, 3 difficulty levels
 
 ![Menu](images/menu.jpg)
@@ -27,6 +28,11 @@ Arvutimäng XZILLA tegelastega. Mängi ülaloleval lingil või laadi kaust alla 
 ## Run it locally
 `node tools/serve.mjs`, then open http://localhost:8090. No build step and nothing to install. `npm test` checks the map.
 
+## Co-op
+The host's browser runs the match and a small relay (`server/`, a Cloudflare Worker with a Durable Object) passes messages between the players of a room. It stores nothing. If the host leaves, the room closes.
+
+To try it on one computer: `npx wrangler dev` in `server/`, then open the game with `?relay=ws://localhost:8787`. `npx wrangler deploy` in `server/` publishes the relay.
+
 ## Code
 | File | What |
 |---|---|
@@ -35,6 +41,7 @@ Arvutimäng XZILLA tegelastega. Mängi ülaloleval lingil või laadi kaust alla 
 | `src/bots.js` | soldiers, bosses, difficulty |
 | `src/characters.js` | all characters, in the match and in the menu |
 | `src/showcase.js` | the menu stage |
+| `src/net.js`, `server/` | co-op rooms |
 | `src/main.js` | match rules, input, frame loop |
 
 ### Replacing an in-game character with a 3D model

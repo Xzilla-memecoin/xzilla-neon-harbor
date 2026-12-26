@@ -11,7 +11,7 @@ export const LEVELS = {                                            // how good t
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
 export const yawTo = (a, b) => Math.atan2(-(b.x - a.x), -(b.z - a.z));
 
-class Body {                                                       // what soldiers and bosses share
+export class Body {                                                       // what soldiers and bosses share
   constructor(game, id, team, o = {}) {
     this.g = game; this.id = id; this.team = team; this.name = o.name || CAST[id].name; this.p = { x: 0, y: 0, z: 0 }; this.v = { x: 0, y: 0, z: 0 }; this.scale = o.scale || 1; this.r = 0.35 * Math.min(2.4, this.scale); this.h = 1.8 * this.scale; this.grounded = true;
     this.yaw = 0; this.pitch = 0; this.kills = 0; this.deaths = 0; this.score = 0; this.alive = false; this.path = null; this.repath = 0; this.stuck = 0; this.crouch = 0; this.seen = 0; this.stepT = 0;
@@ -109,18 +109,18 @@ const BOSS = {
 export class Boss extends Body {
   constructor(game, id, hard = 1) { const c = BOSS[id]; super(game, id, 1, { scale: c.scale }); this.c = c; this.boss = true; this.maxHp = this.hp = c.hp * hard; this.cool = 2.5; this.act = null; this.fireT = 0; this.line = c.line; this.i = 0; }
   spawn(s) { this.place(s); this.alive = true; this.ch.root.visible = true; this.shield = 0; sfx('roar', null, 1); }
-  target() { let b = null, d = 1e9; for (const f of this.foes()) { const k = Math.hypot(f.p.x - this.p.x, f.p.z - this.p.z) * (f.isPlayer ? 0.75 : 1); if (k < d) { d = k; b = f; } } return b; }
+  target() { let b = null, d = 1e9; for (const f of this.foes()) { const k = Math.hypot(f.p.x - this.p.x, f.p.z - this.p.z) * (f.isPlayer || f.human ? 0.75 : 1); if (k < d) { d = k; b = f; } } return b; }
   update(dt) {
     if (!this.alive) return this.corpse(dt); const G = this.g, C = this.c, f = this.target(), rage = this.hp < this.maxHp * 0.4 ? 1.35 : 1; let want = { x: 0, z: 0 }, wind = 0; this.seen = 1;
     if (f) {
       const dx = f.p.x - this.p.x, dz = f.p.z - this.p.z, d = Math.hypot(dx, dz), e = this.eye(), sees = G.phys.sees(e, f.chest()) || G.phys.sees(e, f.eye()); if (!this.act || this.act.k !== 'charge') this.look(yawTo(this.p, f.p), sees ? Math.atan2(f.chest().y - e.y, d) : 0, 5, dt);
       if (this.act) {
         const a = this.act; a.t += dt; wind = a.t < a.w ? a.t / a.w : Math.max(0, 1 - (a.t - a.w) * 3);
-        if (a.k === 'charge') { if (a.t < a.w) this.look(yawTo(this.p, f.p), 0, 6, dt); else { want = { x: -Math.sin(this.yaw) * 14 * rage, z: -Math.cos(this.yaw) * 14 * rage }; if (Math.random() < 0.5) G.fx.puff(this.p.x, 0.2, this.p.z, rnd(-1, 1), 1, rnd(-1, 1), 0.8, 0.8, [0.45, 0.4, 0.42], 0.5, 0, 1, 1); for (const o of this.foes()) if (!a.hit.has(o) && Math.hypot(o.p.x - this.p.x, o.p.z - this.p.z) < this.r + 1.3 && o.p.y < 2.5) { a.hit.add(o); G.hurt(o, 42, this, {}); if (o.isPlayer) { o.v.x += want.x * 0.8; o.v.z += want.z * 0.8; o.v.y = 4; o.grounded = false; G.shake(0.5); } } if (a.t > a.w + 0.2 && this.speed < 3) a.t = 99; } if (a.t > a.w + 0.95) this.act = null; }
+        if (a.k === 'charge') { if (a.t < a.w) this.look(yawTo(this.p, f.p), 0, 6, dt); else { want = { x: -Math.sin(this.yaw) * 14 * rage, z: -Math.cos(this.yaw) * 14 * rage }; if (Math.random() < 0.5) G.fx.puff(this.p.x, 0.2, this.p.z, rnd(-1, 1), 1, rnd(-1, 1), 0.8, 0.8, [0.45, 0.4, 0.42], 0.5, 0, 1, 1); for (const o of this.foes()) if (!a.hit.has(o) && Math.hypot(o.p.x - this.p.x, o.p.z - this.p.z) < this.r + 1.3 && o.p.y < 2.5) { a.hit.add(o); G.hurt(o, 42, this, {}); if (o.isPlayer) { o.v.x += want.x * 0.8; o.v.z += want.z * 0.8; o.v.y = 4; o.grounded = false; G.shake(0.5); } else if (o.human) G.net?.ev('pu', o.nid, want.x * 0.8, want.z * 0.8); } if (a.t > a.w + 0.2 && this.speed < 3) a.t = 99; } if (a.t > a.w + 0.95) this.act = null; }
         else if (a.t >= a.w && !a.done) { a.done = 1; this[a.k](f); } if (this.act && a.t > a.w + 0.35 && a.k !== 'charge') this.act = null;
       } else {
         if ((this.repath -= dt) < 0) { this.repath = 0.8; d > C.keep || !sees ? this.goTo(f.p) : (this.path = null); } want = this.follow(C.speed * rage, dt); if (sees && d < C.keep) want = { x: Math.cos(this.yaw) * 1.6 * Math.sin(this.ch.t * 0.2), z: -Math.sin(this.yaw) * 1.6 * Math.sin(this.ch.t * 0.2) };
-        if ((this.cool -= dt * rage) < 0) { let k = C.moves[this.i++ % C.moves.length]; if (d < 4.6 && C.moves.includes('slam')) k = 'slam'; else if (k === 'slam' && d > 7) k = C.moves.find(m => m !== 'slam' && m !== 'charge') || 'charge'; if (!sees && k !== 'blink') { this.cool = 0.3; } else { this.act = { k, t: 0, w: { charge: 0.75, slam: 0.6, blink: 0.3, ring: 0.7 }[k] || 0.45, hit: new Set() }; this.cool = C.rate * rnd(0.85, 1.2); if (k === 'charge' || k === 'slam') sfx('roar', this.p, 0.8); } }
+        if ((this.cool -= dt * rage) < 0) { let k = C.moves[this.i++ % C.moves.length]; if (d < 4.6 && C.moves.includes('slam')) k = 'slam'; else if (k === 'slam' && d > 7) k = C.moves.find(m => m !== 'slam' && m !== 'charge') || 'charge'; if (!sees && k !== 'blink') { this.cool = 0.3; } else { this.act = { k, t: 0, w: { charge: 0.75, slam: 0.6, blink: 0.3, ring: 0.7 }[k] || 0.45, hit: new Set() }; this.cool = C.rate * rnd(0.85, 1.2); if (k === 'charge' || k === 'slam') { sfx('roar', this.p, 0.8); G.net?.ev('ro', G.net.id(this)); } } }
       }
     }
     if (f && !this.act && !G.phys.sees(this.eye(), f.chest()) && (this.speed || 0) < 0.4) { if ((this.lost = (this.lost || 0) + dt) > 5) { this.lost = 0; this.blink(f); } } else this.lost = 0;   // cannot get to the player: show up somewhere else
@@ -134,6 +134,7 @@ export class Boss extends Body {
   orb(f) { this.fan(f, this.c.orb.n, this.c.orb.fan); }
   lob(f) { this.fan(f, this.c.orb.n, this.c.orb.fan, true); }
   ring(f) { this.fan(f, 14, Math.PI * 2 / 14); }
-  slam() { const at = { x: this.p.x, y: 0.1, z: this.p.z }, R = 7.5; this.g.fx.ring(at, R, this.c.orb.hex, 0.55); this.g.fx.burst(at, 40, 9, 0.8, 0.5, [0.5, 0.44, 0.46], { a: 0.6, drag: 2, grow: 1 }); sfx('boom', this.p, 0.9); for (const o of this.foes()) { const d = Math.hypot(o.p.x - this.p.x, o.p.z - this.p.z); if (d < R && o.p.y < 0.6) this.g.hurt(o, 40 * (1 - d / R * 0.6), this, {}); if (o.isPlayer && d < 14) this.g.shake(0.6 * (1 - d / 14)); } }
-  blink(f) { this.g.fx.burst(this.chest(), 40, 6, 0.6, 0.25, this.c.orb.col, { drag: 2 }); const s = this.g.map.hot.filter(h => { const d = Math.hypot(h.x - f.p.x, h.z - f.p.z); return d > 8 && d < 20 && this.nav().open[this.nav().cell(h.x, h.z)]; }); if (s.length) { const c = pick(s), n = this.nav(), q = n.pos(n.cell(c.x, c.z)); this.p.x = q.x; this.p.z = q.z; this.path = null; } this.g.fx.burst(this.chest(), 40, 6, 0.6, 0.25, this.c.orb.col, { drag: 2 }); sfx('orb', this.p, 1.5); }
+  slam() { const at = { x: this.p.x, y: 0.1, z: this.p.z }, R = 7.5; this.g.slamFx(at.x, at.z, this.c.orb.hex); this.g.net?.ev('bs', this.g.net.id(this), at.x, at.z, this.c.orb.hex); for (const o of this.foes()) { const d = Math.hypot(o.p.x - this.p.x, o.p.z - this.p.z); if (d < R && o.p.y < 0.6) this.g.hurt(o, 40 * (1 - d / R * 0.6), this, {}); } }
+  poof() { const c = this.chest(); this.g.fx.burst(c, 40, 6, 0.6, 0.25, this.c.orb.col, { drag: 2 }); this.g.net?.ev('bb', c.x, c.y, c.z, this.c.orb.col); }
+  blink(f) { this.poof(); const s = this.g.map.hot.filter(h => { const d = Math.hypot(h.x - f.p.x, h.z - f.p.z); return d > 8 && d < 20 && this.nav().open[this.nav().cell(h.x, h.z)]; }); if (s.length) { const c = pick(s), n = this.nav(), q = n.pos(n.cell(c.x, c.z)); this.p.x = q.x; this.p.z = q.z; this.path = null; } this.poof(); sfx('orb', this.p, 1.5); }
 }

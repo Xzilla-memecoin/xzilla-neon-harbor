@@ -26,7 +26,8 @@
   <div id="ammo"><span id="gname"></span><div><b id="mag">30</b><small id="spare">150</small></div><em>FRAG <span id="nades"></span></em></div>
   <div id="board" hidden></div>
 </div>
-<div id="respawn" hidden><h2 id="rby"></h2><p>BACK IN <b id="rtime">3</b></p></div>
+<div id="respawn" hidden><h2 id="rby"></h2><p><span id="rlab">BACK IN</span> <b id="rtime">3</b></p></div>
+<div id="grab" hidden>CLICK TO TAKE CONTROL</div>
 
 <section id="menu" class="screen">
   <header><h1>XZILLA</h1><p>NEON HARBOR</p></header>
@@ -40,7 +41,31 @@
       <h2>Enemies</h2>
       <div class="seg"><button data-level="easy">Easy</button><button data-level="normal">Normal</button><button data-level="hard">Hard</button></div>
       <button id="play" class="go">Play</button>
+      <button id="coop" class="plain">Play with a friend</button>
       <div id="xp"><span id="rank"></span><p><i id="xpfill"></i></p><span id="xpt"></span></div>
+    </div>
+    <div class="slot"></div>
+  </div>
+</section>
+
+<section id="room" class="screen" hidden>
+  <header><h1>CO-OP</h1><p>YOU AND FRIENDS VS THE RUG ARMY</p></header>
+  <div class="cols">
+    <div class="card">
+      <div id="rjoin">
+        <h2>Your name</h2><input id="rname" type="text" maxlength="12" placeholder="Friends see this" autocomplete="off" spellcheck="false">
+        <button id="rmake" class="go">Create room</button>
+        <h2>Or join with a code</h2><div class="join"><input id="rcode" type="text" maxlength="5" placeholder="CODE" autocomplete="off" spellcheck="false" aria-label="Room code"><button id="rgo" class="plain">Join</button></div>
+      </div>
+      <div id="rin" hidden>
+        <h2>Room code</h2><div id="rbig"></div><button id="rcopy" class="plain">Copy link for a friend</button>
+        <h2>Players</h2><ul id="rlist"></ul>
+        <div id="rhost"><h2>Mode</h2><div class="seg"><button data-mode="tdm">Team Deathmatch</button><button data-mode="boss">Boss Rush</button></div><h2>Enemies</h2><div class="seg"><button data-level="easy">Easy</button><button data-level="normal">Normal</button><button data-level="hard">Hard</button></div></div>
+        <h2>Your weapon</h2><div class="seg four"><button data-gun="ar">Rifle</button><button data-gun="smg">SMG</button><button data-gun="shotgun">Shotgun</button><button data-gun="sniper">Sniper</button></div>
+        <button id="rstart" class="go">Start match</button><p id="rwait"></p>
+      </div>
+      <p id="rmsg" role="status"></p>
+      <button id="rback" class="plain">Back to menu</button>
     </div>
     <div class="slot"></div>
   </div>
