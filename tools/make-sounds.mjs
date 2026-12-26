@@ -5,12 +5,12 @@ const dir = new URL('../sounds/', import.meta.url), API = 'https://api.elevenlab
 
 // name: [seconds, takes, prompt]
 const FX = {
-  gun_ar: [1.2, 3, 'One loud assault rifle gunshot, close first person, punchy low thump with sharp crack, single shot only'],
-  gun_smg: [1.2, 3, 'One loud light machine gun gunshot, close, tight bright snap and crack, single shot only'],
+  gun_ar: [1.5, 1, 'M4 carbine firing one single shot, realistic field recording, close microphone, sharp crack and punch, dry'],   // one take for fast guns: mixed takes rattle
+  gun_smg: [1.2, 1, 'One loud light machine gun gunshot, close, tight bright snap and crack, single shot only'],
   gun_shotgun: [1, 2, 'Single pump shotgun blast, close first person, huge heavy boom, short tail, no pump sound, video game weapon'],
   gun_sniper: [1.6, 2, 'Single heavy sniper rifle shot, close first person, massive crack and rolling echo, video game weapon'],
-  gun_pistol: [1.2, 2, 'One loud 9mm pistol gunshot, close, crisp punchy, single shot only'],
-  gun_mini: [1.2, 3, 'One loud heavy machine gun gunshot, close, tight mechanical thud and crack, single shot only'],
+  gun_pistol: [1.2, 1, 'One loud 9mm pistol gunshot, close, crisp punchy, single shot only'],
+  gun_mini: [1.2, 1, 'One loud heavy machine gun gunshot, close, tight mechanical thud and crack, single shot only'],
   gun_launcher: [1.2, 1, 'Rocket launcher firing one rocket, deep thump then rushing whoosh flying away'],
   gun_sticky: [0.7, 1, 'Grenade launcher firing once, hollow deep thoonk pop'],
   gun_hole: [1.8, 1, 'Science fiction gravity cannon fired once, instant deep sub bass thump at the start, then dark warp whoosh fading out'],

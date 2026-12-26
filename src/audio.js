@@ -27,12 +27,12 @@ function hiss(to, t, dur, freq, q, gain, type = 'bandpass', end) {
 function tone(to, t, dur, a, b, gain, type = 'sine') { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(Math.max(1, b), t + dur); g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0008, t + dur); o.connect(g).connect(to); o.start(t); o.stop(t + dur); }
 
 const GUN = { ar: [0.17, 1700, 150, 1], smg: [0.11, 2400, 190, 0.8], shotgun: [0.36, 900, 105, 1.35], sniper: [0.5, 1150, 95, 1.5], pistol: [0.13, 2000, 210, 0.85], heavy: [0.3, 600, 90, 1.2], launcher: [0.42, 520, 80, 1.3], sticky: [0.3, 500, 95, 1.1], rail: [0.6, 1900, 70, 1.5], mini: [0.08, 2100, 170, 0.75], volt: [0.09, 3800, 420, 0.5], flame: [0.16, 420, 60, 0.45], hole: [0.55, 300, 50, 1.3] };
-let mine = null;
+let mine = null; const MIX = { ar: 0.6 };                            // how much of the synthesised shot is laid under the recorded one
 export function gunshot(kind, at) {
   if (!ac || (at && live > 46)) return; const [d, f, l, v] = GUN[kind] || GUN.ar, c = chan(at, at ? 0.75 * v : 0.5 * v, 75); if (!c) return; const t = ac.currentTime, long = kind === 'flame' || kind === 'volt';
-  const s = play('gun_' + kind, c, 1, 1, long ? 0.24 : 0); if (s) { if (!at) { mine?.gain.setTargetAtTime(0, t, long ? 0.05 : 0.035); mine = s; } return; }   // the next shot of your own gun cuts the tail of the last one
-  const r = 0.94 + Math.random() * 0.12;
-  hiss(c, t, 0.022, 5200 * r, 0.6, 0.9, 'highpass'); hiss(c, t, d, f * r, 0.7, 1.1, 'bandpass', 280); hiss(c, t + 0.01, d * 2.2, 700, 0.4, 0.28, 'lowpass', 120); tone(c, t, d * 0.8, l * r, 42, 1.0); tone(c, t, 0.03, 900 * r, 160, 0.35, 'square');
+  const s = play('gun_' + kind, c, 1, 1, long ? 0.24 : 0); if (s) { if (!at) { mine?.gain.setTargetAtTime(0, t, long ? 0.05 : 0.035); mine = s; } if (!MIX[kind]) return; }   // the next shot of your own gun cuts the tail of the last one
+  const r = 0.94 + Math.random() * 0.12, x = s ? MIX[kind] : 1;
+  hiss(c, t, 0.022, 5200 * r, 0.6, 0.9 * x, 'highpass'); hiss(c, t, d, f * r, 0.7, 1.1 * x, 'bandpass', 280); hiss(c, t + 0.01, d * 2.2, 700, 0.4, 0.28 * x, 'lowpass', 120); tone(c, t, d * 0.8, l * r, 42, x); tone(c, t, 0.03, 900 * r, 160, 0.35 * x, 'square');
 }
 const LIKE = { void: 'roar', strike: 'roar', rage: 'roar', roar_rugboss: 'roar', roar_neon: 'roar', roar_titan: 'roar', roar_drill: 'roar', beep: 'dry', stomp: 'land', splash: 'orb' };
 let grunt = 0;
@@ -120,4 +120,4 @@ async function breathe() {
   const t = ac.currentTime, s = ac.createBufferSource(), g = ac.createGain(); s.buffer = o; s.loop = true; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(Math.min(1.5, 0.028 / Math.sqrt(sum / n / b.numberOfChannels + 1e-9)), t + 1.5); s.connect(g).connect(out); s.start();
   if (air) { air.g.gain.cancelScheduledValues(t); air.g.gain.setTargetAtTime(0, t, 0.4); air.s.stop(t + 2.5); } air = { s, g }; for (const h of hum) h.gain.setTargetAtTime(0, t, 0.5);
 }
-export const heard = () => ({ on: !!ac, loaded: Object.values(bank).reduce((n, l) => n + l.length, 0), names: Object.keys(bank), air: airOf, bank, ac, out, sfx, gunshot, say, bark, bossSay });   // for the tests
+export const heard = () => ({ on: !!ac, loaded: Object.values(bank).reduce((n, l) => n + l.length, 0), names: Object.keys(bank), air: airOf, bank, ac, out, sfx, gunshot, say, bark, bossSay, MIX, measure });   // for the tests
