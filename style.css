@@ -59,3 +59,5 @@ input[type=text]{width:100%;padding:9px 11px;font:inherit;font-weight:600;color:
 .seg.maps{display:grid;grid-template-columns:1fr 1fr 1fr}.seg.maps button{padding:7px 4px;font-size:14px}
 .duo{display:flex;gap:8px;margin-top:16px}.duo button{margin:0;flex:1}
 .credit{position:absolute;right:16px;bottom:10px;font-size:12px;opacity:.55}
+#chat{left:28px;bottom:100px;width:min(380px,40vw);font-size:16px;font-weight:600}#chatlog div{width:fit-content;max-width:100%;margin-top:4px;padding:3px 9px;background:rgba(0,0,0,.5);border-radius:3px;overflow-wrap:anywhere;transition:opacity .5s}#chatlog .old{opacity:0}#chat.on #chatlog .old{opacity:1}#chatlog b{color:#5cc8ff}#chatlog b.mine{color:var(--acc,#8dff2a)}
+#chatin{width:100%;margin-top:8px;padding:9px 11px;font:inherit;color:#fff;background:rgba(8,10,14,.85);border:1px solid #8dff2a;border-radius:4px;outline:0;pointer-events:auto}

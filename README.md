@@ -7,7 +7,7 @@ A first-person shooter for PC, played in the browser with mouse and keyboard. XR
 - **Team Deathmatch:** 4 v 5 against bots, first to 50
 - **Boss Rush:** 12 waves with Rug Boss, Neon Overlord, Toxic Titan and Drill Colossus
 - **Co-op:** create a room, send the link, and fight the Scam Syndicate with up to 3 friends in either mode; computer teammates fill the team up to four
-- **4 maps:** Neon Harbor, Cold Storage, Moon Mine (low gravity), Rug Bazaar
+- **4 maps:** Neon Harbor, Cold Storage, Moon Mine (low gravity), Rug Bazaar. Random gives a different one every game
 - **7 hidden weapons** in new places every match: rocket launcher, sticky bombs, black hole, rail sniper, lightning, flamethrower, minigun. Hidden ammo boxes refill everything
 - 5 standard weapons, 3 killstreak rewards, 3 difficulty levels
 
@@ -24,6 +24,7 @@ A first-person shooter for PC, played in the browser with mouse and keyboard. XR
 | 1 / 2 / Q / wheel | swap weapon |
 | F, E | hidden weapon, trade it for the one on the ground |
 | 3 / 4 / 5 | killstreaks |
+| Enter | chat with friends in co-op |
 | Tab, Esc | scoreboard, pause |
 
 ## Eesti keeles

@@ -19,8 +19,9 @@ export class HUD {
   medal(t) { set(this.e.medal, t); this.e.medal.className = ''; void this.e.medal.offsetWidth; this.e.medal.className = 'on'; }
   banner(t, sub = '', d = 2.6, tone = '') { this.e.banner.innerHTML = `<h2>${esc(t)}</h2><p>${esc(sub)}</p>`; this.e.banner.className = 'on ' + tone; this.ban = d; }
   kill(k, v, how, mine) { const d = document.createElement('div'); d.className = mine ? 'mine' : ''; d.innerHTML = `<span class="t${k ? k.team : 1}">${esc(k ? k.name : this.map.name)}</span><i>${esc(how)}</i><span class="t${v.team}">${esc(v.name)}</span>`; this.e.feed.append(d); while (this.e.feed.children.length > 5) this.e.feed.firstChild.remove(); setTimeout(() => d.remove(), 5500); }
+  chat(name, text, mine) { const d = document.createElement('div'); d.innerHTML = `<b${mine ? ' class="mine"' : ''}>${esc(name)}</b> ${esc(text)}`; const l = $('chatlog'); l.append(d); while (l.children.length > 6) l.firstChild.remove(); setTimeout(() => d.classList.add('old'), 9000); }
   damageFrom(a) { const d = document.createElement('i'); d.dataset.a = a; this.e.dirs.append(d); while (this.e.dirs.children.length > 6) this.e.dirs.firstChild.remove(); setTimeout(() => d.remove(), 1100); }
-  clear() { for (const k of ['feed', 'pops', 'dirs']) this.e[k].innerHTML = ''; this.e.banner.className = ''; this.ban = 0; this.e.medal.className = ''; }
+  clear() { for (const k of ['feed', 'pops', 'dirs']) this.e[k].innerHTML = ''; $('chatlog').innerHTML = ''; this.e.banner.className = ''; this.ban = 0; this.e.medal.className = ''; }
   board(G, on) {
     this.e.board.hidden = !on; if (!on) return; const row = a => `<tr class="${a.isPlayer ? 'me' : ''}"><td>${esc(a.name)}</td><td>${a.score}</td><td>${a.kills}</td><td>${a.deaths}</td></tr>`, t = (n, c) => `<table class="t${n}"><caption>${c}</caption><tr><th>NAME</th><th>SCORE</th><th>KILLS</th><th>DEATHS</th></tr>${G.actors.filter(a => a.team === n && !a.boss && (a.alive || !a.gone)).sort((a, b) => b.score - a.score).map(row).join('')}</table>`;
     this.e.board.innerHTML = t(0, 'XZILLA CREW') + t(1, 'SCAM SYNDICATE');

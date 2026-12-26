@@ -4,7 +4,7 @@ import { Body } from './bots.js';
 import { gunshot, sfx, bark, bossSay } from './audio.js';
 import { GUNS } from './weapons.js';
 
-const V = 2, HZ = 15, LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname), Q = new URLSearchParams(location.search);
+const V = 3, HZ = 15, LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname), Q = new URLSearchParams(location.search);
 const SERVER = (LOCAL && /^ws:\/\/(localhost|127\.0\.0\.1):\d+$/.test(Q.get('relay') || '') && Q.get('relay')) || 'wss://xzilla-neon-harbor.kombainain.workers.dev';
 const SITE = LOCAL ? 'https://xzilla-memecoin.github.io/xzilla-neon-harbor/' : location.origin + location.pathname;
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), v => ABC[v % ABC.length]).join('');
@@ -46,6 +46,8 @@ function nameTag(name) {
   const s = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(c), depthTest: false, sizeAttenuation: false, transparent: true, fog: false, toneMapped: false })); s.scale.set(0.12, 0.03, 1); return s;
 }
 
+export const cleanTalk = s => (typeof s === 'string' ? s : '').replace(/[\p{Cc}\p{Cf}]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+
 export class Net {
   // ui: { room(state), gone(message) }
   constructor(game, opt, ui) { Object.assign(this, { g: game, opt, ui, peers: new Map(), out: [], by: new Map(), clock: new Clock(), acc: 0, nid: 0, me: 0, ended: false }); }
@@ -65,6 +67,7 @@ export class Net {
   get link() { return `${SITE}?room=${this.code}`; }
   tell(m, to = '*') { if (this.ws?.readyState === 1) this.ws.send((this.host ? to : '') + JSON.stringify(m)); }
   ev(...e) { if (this.up && (this.guest || this.peers.size)) this.out.push(e); }
+  say(t) { if (this.up) this.tell(this.host ? { k: 'say', i: 0, n: clean(this.opt.name) || 'XRIDER', t } : { k: 'say', t }); }
   id(a) { return a ? (a.nid ??= ++this.nid) : 0; }
   // keeps the match running while the window is hidden: browsers stop drawing hidden pages, and that would freeze everyone
   background(on) {
@@ -79,6 +82,7 @@ export class Net {
     if (m.k === 'hi') { if (m.v !== V) return this.tell({ k: 'bye', c: 4426 }, id); if (p) return; const q = { id, name: clean(m.name) || 'FRIEND ' + id, gun: GUNS[m.gun] && !GUNS[m.gun].secret ? m.gun : 'ar', clock: new Clock(), c: 0 }; this.peers.set(id, q); this.tell({ k: 'hi', id }, id); this.lobby(); if (G.state === 'play') { this.tell(this.startMsg(), id); G.addFriend(q); G.fill(); } return; }
     if (!p) return; if (m.k === 'left') { this.peers.delete(id); if (p.actor) G.removeFriend(p); this.lobby(); if (G.state === 'play') G.hud.banner(`${p.name} LEFT`, '', 2); return; }
     if (m.k === 'gun') { if (GUNS[m.gun] && !GUNS[m.gun].secret) p.gun = m.gun; return; }
+    if (m.k === 'say') { const t = cleanTalk(m.t), now = performance.now(); p.said = (p.said || []).filter(x => now - x < 5000); if (!t || p.said.length >= 6) return; p.said.push(now); this.tell({ k: 'say', i: id, n: p.name, t }); G.heardChat(p.name, t); return; }   // at most six lines in five seconds
     const a = p.actor; if (m.k !== 'p' || !a || G.state !== 'play' || m.c !== p.c) return;
     if (a.alive) { const s = m.p; p.clock.sync(num(m.t, 0, 1e7)); a.push(num(m.t, 0, 1e7), num(s[0], -39, 39), num(s[1], 0, 30), num(s[2], -29, 29), num(s[3], -1e4, 1e4), num(s[4], -1.6, 1.6), s[5] | 0); if (GUNS[s[6]] && s[6] !== a.gunId) { a.gunId = s[6]; a.ch.hold(s[6]); this.ev('g', this.id(a), s[6]); } } a.score = num(s0(m.p[7]), 0, 1e7);
     for (const e of (m.e || []).slice(0, 60)) this.deed(a, e);
@@ -107,6 +111,7 @@ export class Net {
   fromHost(m) {
     const G = this.g;
     if (m.k === 'hi') { this.me = m.id; this.up = true; clearTimeout(this.slow); } else if (m.k === 'room') { this.ui.room(m); if (m.over && G.state !== 'menu') G.toMenu(); }
+    else if (m.k === 'say') { const t = cleanTalk(m.t); if (t && m.i !== this.me) G.heardChat(clean(m.n) || 'FRIEND', t); }
     else if (m.k === 'start') { this.by.clear(); this.out.length = 0; this.clock.t = null; G.startFriend(m.kind, m.map); for (const f of m.finds || []) G.addFind(...f.map(v => v ?? undefined)); this.background(true); this.meet(m.defs); } else if (m.k === 's' && (G.state === 'play')) this.news(m);
   }
   meet(defs) { const G = this.g; for (const d of defs) { if (this.by.has(d.n)) continue; if (d.peer === this.me) { G.player.nid = d.n; this.by.set(d.n, G.player); continue; } const a = new Puppet(G, d, this.clock); this.by.set(d.n, a); G.actors.push(a); if (d.boss) G.bossIn(a); } }

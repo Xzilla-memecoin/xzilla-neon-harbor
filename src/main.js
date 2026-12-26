@@ -16,7 +16,7 @@ import { loadModels } from './characters.js';
 import { Showcase } from './showcase.js';
 import { HUD } from './hud.js';
 import { SECRETS, hideouts, findModel } from './finds.js';
-import { Net, Puppet, cleanCode, codeFromLink } from './net.js';
+import { Net, Puppet, cleanCode, codeFromLink, cleanTalk } from './net.js';
 import { initAudio, setVolume, setEar, setPlace, sfx, gunshot, say, bark, bossSay, heard } from './audio.js';
 
 const $ = id => document.getElementById(id), TEST = new URLSearchParams(location.search).has('test'), pick = a => a[Math.floor(Math.random() * a.length)];
@@ -49,17 +49,22 @@ class Game {
   }
   // for the menu: shows the loading screen first, because building a map freezes the page for a moment
   bossIn(b) { sfx('roar_' + b.id, null, 1); this.later.push({ t: 1.7, f: () => bossSay(b.id, 'in', null) }); }
+  nextMap() {                                                      // random: never the same map twice in a row, and all of them before one comes back
+    const all = Object.keys(MAPS), other = l => l.filter(k => k !== opt.played); let id = opt.map, left = (Array.isArray(opt.left) ? opt.left : all).filter(k => MAPS[k]); if (!other(left).length) left = all;
+    if (id === 'random') id = pick(other(left)); opt.left = left.filter(k => k !== id); opt.played = id; save(); return id;
+  }
   async loadMap(id) { if (this.map.id === id) return; $('load').textContent = `LOADING ${MAPS[id].name}…`; $('load').hidden = false; await new Promise(r => setTimeout(r, 40)); this.setMap(id); $('load').hidden = true; }
 
   // ---------------------------------------------------------------- input
   input() {
     const K = this.keys, M = this.mouse, el = this.renderer.domElement;
-    addEventListener('keydown', e => { if (!this.live) return; if (['Tab', 'Space', 'F1', 'F3', 'Quote', 'Slash', 'ArrowUp', 'ArrowDown'].includes(e.code) || (e.ctrlKey && e.code !== 'KeyC')) e.preventDefault(); if (e.repeat) return; K[e.code] = 1; const h = { KeyC: 'hitC', Space: 'hitSpace', KeyR: 'hitR', KeyV: 'hitV', KeyG: 'hitG', KeyE: 'hitE' }[e.code]; if (h) K[h] = 1; if (e.code === 'Digit1') this.player.swap(0); if (e.code === 'Digit2') this.player.swap(1); if (e.code === 'KeyF') this.player.swap(2); if (e.code === 'KeyQ') this.player.swap(); const n = ['Digit3', 'Digit4', 'Digit5'].indexOf(e.code); if (n >= 0) this.useStreak(n); });
+    addEventListener('keydown', e => { if (!this.live || this.typing) return; if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); if (!e.repeat) this.chat(true); return; } if (['Tab', 'Space', 'F1', 'F3', 'Quote', 'Slash', 'ArrowUp', 'ArrowDown'].includes(e.code) || (e.ctrlKey && e.code !== 'KeyC')) e.preventDefault(); if (e.repeat) return; K[e.code] = 1; const h = { KeyC: 'hitC', Space: 'hitSpace', KeyR: 'hitR', KeyV: 'hitV', KeyG: 'hitG', KeyE: 'hitE' }[e.code]; if (h) K[h] = 1; if (e.code === 'Digit1') this.player.swap(0); if (e.code === 'Digit2') this.player.swap(1); if (e.code === 'KeyF') this.player.swap(2); if (e.code === 'KeyQ') this.player.swap(); const n = ['Digit3', 'Digit4', 'Digit5'].indexOf(e.code); if (n >= 0) this.useStreak(n); });
     addEventListener('keyup', e => { K[e.code] = 0; }); addEventListener('blur', () => { for (const k in K) K[k] = 0; M.left = M.right = false; });
     addEventListener('mousemove', e => { if (!this.live || (!TEST && document.pointerLockElement !== el)) return; if (Math.abs(e.movementX) < 600 && Math.abs(e.movementY) < 600) { M.dx += e.movementX; M.dy += e.movementY; } });
-    addEventListener('mousedown', e => { if (!this.live) return; if (!TEST && document.pointerLockElement !== el) return this.lock(); if (e.button === 0) M.left = M.hitLeft = true; if (e.button === 2) M.right = true; });
+    addEventListener('mousedown', e => { if (!this.live) return; if (this.typing) return e.preventDefault(); if (!TEST && document.pointerLockElement !== el) return this.lock(); if (e.button === 0) M.left = M.hitLeft = true; if (e.button === 2) M.right = true; });
     addEventListener('mouseup', e => { if (e.button === 0) M.left = false; if (e.button === 2) M.right = false; }); addEventListener('contextmenu', e => e.preventDefault());
     addEventListener('wheel', e => { if (this.state === 'play' && !this.wheelT) { this.player.swap(); this.wheelT = 0.25; } }, { passive: true });
+    const ci = $('chatin'); ci.onblur = () => this.chat(false); ci.onkeydown = e => { e.stopPropagation(); if (e.isComposing || e.repeat && e.key === 'Enter') return; if (e.key === 'Tab') e.preventDefault(); if (e.key === 'Escape') this.chat(false); if (e.key === 'Enter') { e.preventDefault(); const t = cleanTalk(ci.value), now = performance.now(); this.said = (this.said || []).filter(x => now - x < 5500); if (t && this.said.length >= 6) return this.hud.pop('SLOW DOWN A LITTLE', 0); if (t && this.net) { this.said.push(now); this.net.say(t); this.hud.chat('YOU', t, true); } this.chat(false); } };
     document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && this.state === 'play' && !TEST) this.pause(); });
     addEventListener('beforeunload', e => { if (this.state === 'play' && !TEST) e.preventDefault(); });
   }
@@ -76,17 +81,23 @@ class Game {
   gunCard() { const g = GUNS[opt.gun]; $('gcard').innerHTML = `<h3>${g.name}</h3><p>${g.type}</p>` + ['DAMAGE', 'FIRE RATE', 'RANGE', 'MOBILITY'].map((n, i) => `<div class="bar"><span>${n}</span><i style="--v:${g.bars[i]}%"></i></div>`).join(''); }
   rank() { const l = Math.floor(Math.sqrt(opt.xp / 400)) + 1, a = (l - 1) ** 2 * 400, b = l ** 2 * 400; $('rank').textContent = `RANK ${l}`; $('xpfill').style.width = (opt.xp - a) / (b - a) * 100 + '%'; $('xpt').textContent = `${opt.xp - a} / ${b - a} XP`; }
   screen(id) { for (const s of ['menu', 'pause', 'end', 'room']) $(s).hidden = s !== id; $('settings').hidden = !id || id === 'end'; if (id && id !== 'end') $(id).querySelector('.slot').append($('settings')); }
-  pause() { if (!this.live) return; if (this.net) this.paused = true; else this.state = 'pause'; $('pnote').textContent = this.net ? 'The match keeps running while this menu is open.' : ''; this.screen('pause'); for (const k in this.keys) this.keys[k] = 0; this.mouse.left = this.mouse.right = false; $('board').hidden = true; }
+  // chat: Enter opens the line, Enter sends it, Esc closes it. The player stands still meanwhile
+  chat(on) {
+    if (on && !this.net) return this.hud.pop('CHAT WORKS WHEN YOU PLAY WITH A FRIEND', 0); if (!!this.typing === on) return; this.typing = on; const i = $('chatin'); i.value = ''; i.hidden = !on; $('chat').className = on ? 'on' : '';
+    if (on) { for (const k in this.keys) this.keys[k] = 0; this.mouse.left = this.mouse.right = false; i.focus(); } else i.blur();
+  }
+  heardChat(name, text) { if (this.state !== 'play') return; this.hud.chat(name, text); sfx('ui', null, 1.6); }
+  pause() { if (!this.live) return; this.chat(false); if (this.net) this.paused = true; else this.state = 'pause'; $('pnote').textContent = this.net ? 'The match keeps running while this menu is open.' : ''; this.screen('pause'); for (const k in this.keys) this.keys[k] = 0; this.mouse.left = this.mouse.right = false; $('board').hidden = true; }
   async resume() { initAudio(); if (await this.lock()) { this.screen(null); if (this.paused) this.paused = false; else { this.state = 'play'; this.last = performance.now(); } } else $('pnote').textContent = 'The browser needs a second. Click RESUME again.'; }
   toMenu() { this.state = 'menu'; this.paused = false; if (this.net?.host) { this.net.background(false); this.net.tell({ k: 'room', over: 1, ...this.roomState }); } if (document.pointerLockElement) document.exitPointerLock(); this.wipe(); this.hud.show(false); this.screen(this.net ? 'room' : 'menu'); this.rank(); }
-  wipe() { for (const a of this.actors) if (!a.isPlayer) a.remove(); for (const l of [this.drops, this.shots, this.nades, this.pools, this.finds]) { l.forEach(o => this.scene.remove(o.m)); l.length = 0; } this.actors = []; this.later = []; this.hud.clear(); }
+  wipe() { this.chat(false); for (const a of this.actors) if (!a.isPlayer) a.remove(); for (const l of [this.drops, this.shots, this.nades, this.pools, this.finds]) { l.forEach(o => this.scene.remove(o.m)); l.length = 0; } this.actors = []; this.later = []; this.hud.clear(); }
 
   // ---------------------------------------------------------------- match
   fresh() { this.wipe(); const P = this.player; P.kills = P.deaths = P.score = 0; P.best = 0; P.heads = 0; this.actors = [P]; this.ready = [0, 0, 0]; this.scan = 0; this.multi = 0; this.t = 0; this.asked = 0; this.near = null; this.lastKill = -99; this.shotsFired = this.shotsHit = 0; return P; }
   go() { this.hud.show(true); this.screen(null); $('respawn').hidden = true; this.paused = false; this.state = 'play'; this.last = performance.now(); sfx('go'); }
   async start() {
     if (this.net?.guest) return; if (this.net && !this.net.peers.size) return this.toMenu(); initAudio(); setVolume(opt.vol); this.lock();
-    if (this.loading) return; this.loading = true; await this.loadMap(opt.map === 'random' ? pick(Object.keys(MAPS).filter(k => k !== this.map.id)) : opt.map); this.loading = false; if (this.net && !this.net.peers.size) return this.toMenu();
+    if (this.loading) return; this.loading = true; await this.loadMap(this.nextMap()); this.loading = false; if (this.net && !this.net.peers.size) return this.toMenu();
     const P = this.fresh(), pals = this.net ? [...this.net.peers.values()] : [];
     const add = (id, team, o) => { const s = new Soldier(this, id, team, { level: LEVELS[opt.level], ...o }); this.actors.push(s); return s; };
     if (opt.mode === 'tdm') {
@@ -161,6 +172,7 @@ class Game {
     M.size = M.queue.length;
   }
   finish(win, draw) {
+    this.chat(false);
     if (this.net?.host) { this.net.ev('end', !!win, !!draw); if (this.net.peers.size) this.net.report(); this.net.background(false); } this.paused = false; $('again').hidden = !!this.net?.guest;
     this.state = 'end'; if (document.pointerLockElement) document.exitPointerLock(); const P = this.player, M = this.match, xp = P.score + (win ? 500 : 150); opt.xp += xp; save(); sfx(win ? 'win' : 'lose'); say(draw ? 'draw' : win ? 'won' : 'lost', 4); $('etitle').textContent = draw ? 'DRAW' : win ? 'VICTORY' : 'DEFEAT'; $('end').className = 'screen ' + (win ? 'won' : 'lost');
     $('esub').textContent = M.kind === 'tdm' ? `${M.s[0]} : ${M.s[1]}` : win ? 'All four bosses are down.' : `You reached wave ${M.wave} of 12.`; $('estats').innerHTML = [['KILLS', P.kills], ['DEATHS', P.deaths], ['HEADSHOTS', P.heads], ['BEST STREAK', P.best], ['ACCURACY', Math.round(this.shotsHit / Math.max(1, this.shotsFired) * 100) + '%'], ['XP EARNED', '+' + xp]].map(([a, b]) => `<div><b>${b}</b><span>${a}</span></div>`).join(''); this.hud.show(false); $('respawn').hidden = true; this.screen('end');
