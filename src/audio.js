@@ -25,7 +25,7 @@ function hiss(to, t, dur, freq, q, gain, type = 'bandpass', end) {
 }
 function tone(to, t, dur, a, b, gain, type = 'sine') { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(Math.max(1, b), t + dur); g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0008, t + dur); o.connect(g).connect(to); o.start(t); o.stop(t + dur); }
 
-const GUN = { ar: [0.17, 1700, 150, 1], smg: [0.11, 2400, 190, 0.8], shotgun: [0.36, 900, 105, 1.35], sniper: [0.5, 1150, 95, 1.5], pistol: [0.13, 2000, 210, 0.85], heavy: [0.3, 600, 90, 1.2] };
+const GUN = { ar: [0.17, 1700, 150, 1], smg: [0.11, 2400, 190, 0.8], shotgun: [0.36, 900, 105, 1.35], sniper: [0.5, 1150, 95, 1.5], pistol: [0.13, 2000, 210, 0.85], heavy: [0.3, 600, 90, 1.2], launcher: [0.42, 520, 80, 1.3], rail: [0.6, 1900, 70, 1.5], mini: [0.08, 2100, 170, 0.75], volt: [0.09, 3800, 420, 0.5], flame: [0.16, 420, 60, 0.45], hole: [0.55, 300, 50, 1.3] };
 export function gunshot(kind, at) {
   if (!ac || (at && live > 46)) return; const [d, f, l, v] = GUN[kind] || GUN.ar, c = chan(at, at ? 0.75 * v : 0.5 * v, 75); if (!c) return; const t = ac.currentTime, r = 0.94 + Math.random() * 0.12;
   hiss(c, t, 0.022, 5200 * r, 0.6, 0.9, 'highpass'); hiss(c, t, d, f * r, 0.7, 1.1, 'bandpass', 280); hiss(c, t + 0.01, d * 2.2, 700, 0.4, 0.28, 'lowpass', 120); tone(c, t, d * 0.8, l * r, 42, 1.0); tone(c, t, 0.03, 900 * r, 160, 0.35, 'square');

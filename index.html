@@ -23,7 +23,7 @@
   <div id="feed"></div><div id="banner"></div><div id="medal"></div><div id="pops"></div><div id="prompt"></div><div id="aim"></div>
   <div id="health"><span id="hpnum">100</span><p><i id="hpfill"></i></p></div>
   <div id="streaks"></div>
-  <div id="ammo"><span id="gname"></span><div><b id="mag">30</b><small id="spare">150</small></div><em>FRAG <span id="nades"></span></em></div>
+  <div id="ammo"><span id="gname2"></span><span id="gname"></span><div><b id="mag">30</b><small id="spare">150</small></div><em>FRAG <span id="nades"></span></em></div>
   <div id="board" hidden></div>
 </div>
 <div id="respawn" hidden><h2 id="rby"></h2><p><span id="rlab">BACK IN</span> <b id="rtime">3</b></p></div>
@@ -35,13 +35,13 @@
     <div class="card">
       <h2>Mode</h2>
       <div class="seg"><button data-mode="tdm">Team Deathmatch<small>4 v 5, first to 50</small></button><button data-mode="boss">Boss Rush<small>12 waves, 4 bosses</small></button></div>
+      <h2>Map</h2><div class="seg maps"></div>
       <h2>Weapon</h2>
       <div class="seg four"><button data-gun="ar">Rifle</button><button data-gun="smg">SMG</button><button data-gun="shotgun">Shotgun</button><button data-gun="sniper">Sniper</button></div>
       <div id="gcard"></div>
       <h2>Enemies</h2>
       <div class="seg"><button data-level="easy">Easy</button><button data-level="normal">Normal</button><button data-level="hard">Hard</button></div>
-      <button id="play" class="go">Play</button>
-      <button id="coop" class="plain">Play with a friend</button>
+      <div class="duo"><button id="play" class="go">Play</button><button id="coop" class="plain">Play with a friend</button></div>
       <div id="xp"><span id="rank"></span><p><i id="xpfill"></i></p><span id="xpt"></span></div>
     </div>
     <div class="slot"></div>
@@ -60,7 +60,7 @@
       <div id="rin" hidden>
         <h2>Room code</h2><div id="rbig"></div><button id="rcopy" class="plain">Copy link for a friend</button>
         <h2>Players</h2><ul id="rlist"></ul>
-        <div id="rhost"><h2>Mode</h2><div class="seg"><button data-mode="tdm">Team Deathmatch</button><button data-mode="boss">Boss Rush</button></div><h2>Enemies</h2><div class="seg"><button data-level="easy">Easy</button><button data-level="normal">Normal</button><button data-level="hard">Hard</button></div></div>
+        <div id="rhost"><h2>Mode</h2><div class="seg"><button data-mode="tdm">Team Deathmatch</button><button data-mode="boss">Boss Rush</button></div><h2>Map</h2><div class="seg maps"></div><h2>Enemies</h2><div class="seg"><button data-level="easy">Easy</button><button data-level="normal">Normal</button><button data-level="hard">Hard</button></div></div>
         <h2>Your weapon</h2><div class="seg four"><button data-gun="ar">Rifle</button><button data-gun="smg">SMG</button><button data-gun="shotgun">Shotgun</button><button data-gun="sniper">Sniper</button></div>
         <button id="rstart" class="go">Start match</button><p id="rwait"></p>
       </div>
@@ -84,7 +84,7 @@
 
 <div id="settings" class="card">
   <h2>Controls</h2>
-  <dl><dt>W A S D</dt><dd>Move</dd><dt>Mouse</dt><dd>Look</dd><dt>Left click</dt><dd>Shoot</dd><dt>Right click</dt><dd>Aim</dd><dt>Shift</dt><dd>Sprint</dd><dt>Space</dt><dd>Jump, hold to climb</dd><dt>C</dt><dd>Crouch, slide while sprinting</dd><dt>R</dt><dd>Reload</dd><dt>1 2 / Q</dt><dd>Swap weapon</dd><dt>G</dt><dd>Frag</dd><dt>V</dt><dd>Claw</dd><dt>3 4 5</dt><dd>Killstreaks</dd><dt>Tab</dt><dd>Scoreboard</dd><dt>Esc</dt><dd>Pause</dd></dl>
+  <dl><dt>W A S D</dt><dd>Move</dd><dt>Mouse</dt><dd>Look</dd><dt>Left click</dt><dd>Shoot</dd><dt>Right click</dt><dd>Aim</dd><dt>Shift</dt><dd>Sprint</dd><dt>Space</dt><dd>Jump, hold to climb</dd><dt>C</dt><dd>Crouch, slide while sprinting</dd><dt>R</dt><dd>Reload</dd><dt>1 2 / Q</dt><dd>Swap weapon</dd><dt>F</dt><dd>Hidden weapon</dd><dt>E</dt><dd>Trade hidden weapon</dd><dt>G</dt><dd>Frag</dd><dt>V</dt><dd>Claw</dd><dt>3 4 5</dt><dd>Killstreaks</dd><dt>Tab</dt><dd>Scoreboard</dd><dt>Esc</dt><dd>Pause</dd></dl>
   <h2>Settings</h2>
   <label>Mouse speed<input id="sens" type="range" min="0.2" max="3" step="0.05"><output id="sensv"></output></label>
   <label>Field of view<input id="fov" type="range" min="65" max="105" step="1"><output id="fovv"></output></label>

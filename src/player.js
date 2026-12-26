@@ -9,12 +9,18 @@ export class Player {
   chest() { return { x: this.p.x, y: this.p.y + this.h * 0.62, z: this.p.z }; }
   hitBy(o, d, max) { const ox = o.x - this.p.x, oz = o.z - this.p.z, A = d.x * d.x + d.z * d.z || 1e-9, B = ox * d.x + oz * d.z, C = ox * ox + oz * oz - 0.1, D = B * B - A * C; if (D <= 0) return null; const t = (-B - Math.sqrt(D)) / A, y = o.y + d.y * t; return t > 0 && t < max && y > this.p.y && y < this.p.y + this.h ? { t, head: false } : null; }
   spawn(s, primary) {
-    this.slots[0] = primary; this.p.x = s.x; this.p.y = 0; this.p.z = s.z; this.v.x = this.v.y = this.v.z = 0; this.yaw = Math.atan2(s.x, s.z); this.pitch = 0; this.maxHp = 100; this.hp = 100; this.alive = true; this.lastHurt = 9; this.shield = 1.5; this.ads = 0; this.eyeH = 1.62; this.h = 1.8; this.grounded = true; this.slideT = 0; this.slideCd = 0; this.climb = null; this.cool = 0; this.cycle = 0; this.reloading = false; this.reloadT = 0; this.melee = 0; this.throwing = 0; this.bloom = 0; this.kx = 0; this.ky = 0; this.smooth = 0; this.roll = 0; this.nades = 2; this.air = 0; this.streak = 0; this.stepT = 0; this.crouchOn = false; this.coyote = 0; this.hspeed = 0; this.rage = 0;
+    this.slots = [primary, 'pistol']; this.spin = 0; this.p.x = s.x; this.p.y = 0; this.p.z = s.z; this.v.x = this.v.y = this.v.z = 0; this.yaw = Math.atan2(s.x, s.z); this.pitch = 0; this.maxHp = 100; this.hp = 100; this.alive = true; this.lastHurt = 9; this.shield = 1.5; this.ads = 0; this.eyeH = 1.62; this.h = 1.8; this.grounded = true; this.slideT = 0; this.slideCd = 0; this.climb = null; this.cool = 0; this.cycle = 0; this.reloading = false; this.reloadT = 0; this.melee = 0; this.throwing = 0; this.bloom = 0; this.kx = 0; this.ky = 0; this.smooth = 0; this.roll = 0; this.nades = 2; this.air = 0; this.streak = 0; this.stepT = 0; this.crouchOn = false; this.coyote = 0; this.hspeed = 0; this.rage = 0;
     this.ammo = {}; for (const id of this.slots) this.ammo[id] = { mag: GUNS[id].mag, spare: GUNS[id].spare }; this.equip(primary);
   }
   get gun() { return GUNS[this.cur]; }
   equip(id) { if (this.cur === id && this.view.id === id && this.view.swap >= 1) return; this.cur = id; this.reloading = false; this.reloadT = 0; this.cool = 0.28; this.cycle = 0; this.view.show(id); sfx('swap', null, 0.6); }
-  swap(n) { if (this.alive) this.equip(this.slots[n ?? (this.cur === this.slots[0] ? 1 : 0)]); }
+  swap(n) { const s = this.slots, id = s[n ?? (s.indexOf(this.cur) + 1) % s.length]; if (this.alive && id) this.equip(id); }
+  get secret() { return this.slots[2]; }                           // a hidden weapon found on the map, or nothing
+  refill() {                                                       // an ammo box: everything full again
+    let any = false; for (const id of this.slots) { const g = GUNS[id], a = this.ammo[id], s = g.secret && !g.spare ? 0 : g.spare; if (a.spare < s || (g.secret && !g.spare && a.mag < g.mag)) { any = true; a.spare = s; if (g.secret && !g.spare) a.mag = g.mag; } } if (this.nades < 2) { any = true; this.nades = 2; } return any;
+  }
+  get needsAmmo() { return this.nades < 2 || this.slots.some(id => { const g = GUNS[id], a = this.ammo[id]; return g.secret && !g.spare ? a.mag < g.mag * 0.7 : a.spare < g.spare; }); }
+  give(id, mag = GUNS[id].mag, spare = GUNS[id].spare) { this.slots[2] = id; this.ammo[id] = { mag, spare }; this.cur = null; this.equip(id); }
   startReload() { const a = this.ammo[this.cur]; if (this.reloading || a.mag >= this.gun.mag || a.spare <= 0 || this.throwing > 0) return; this.reloading = true; this.reloadT = 0; this.snd = 0; }
   dir(spread = 0) { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * spread * RAD, y = this.yaw + this.ky + Math.cos(a) * r, p = this.pitch + this.kx + Math.sin(a) * r; return { x: -Math.sin(y) * Math.cos(p), y: Math.sin(p), z: -Math.cos(y) * Math.cos(p) }; }
   spread() { const g = this.gun, mv = clamp(this.hspeed / 5, 0, 1.3), hip = g.hip * (1 + mv * 0.45 + (this.grounded ? 0 : 0.7) - (this.h < 1.5 ? 0.25 : 0)) + this.bloom; return hip + (g.ads * (1 + mv * 0.4) - hip) * Math.pow(this.ads, 1.5); }
@@ -46,7 +52,7 @@ export class Player {
     else {
       const top = (this.sprinting ? 7 : 4.9) * g.move * (low ? 0.52 : 1) * (1 - this.ads * 0.42) * (this.rage ? 1.2 : 1), wx = (-Math.sin(this.yaw) * f + Math.cos(this.yaw) * r) * top, wz = (-Math.cos(this.yaw) * f - Math.sin(this.yaw) * r) * top;
       const k = this.sliding ? 1.5 : this.grounded ? 13 : 2.6; if (this.sliding) { this.v.x *= 1 - ease(k); this.v.z *= 1 - ease(k); } else if (this.grounded || f || r) { this.v.x += (wx - this.v.x) * ease(k); this.v.z += (wz - this.v.z) * ease(k); }
-      this.v.y -= 15 * dt; const air = !this.grounded; G.phys.move(this, dt, 0.5); if (air && this.grounded && this.landed > 2) { this.view.land = Math.min(1.6, this.landed / 6); sfx('land', null, Math.min(1, this.landed / 9)); if (this.landed > 12.5) G.hurt(this, (this.landed - 12.5) * 14, null, {}); } if (this.stepped) this.smooth -= this.stepped;
+      this.v.y -= 15 * (G.map.grav || 1) * dt; const air = !this.grounded; G.phys.move(this, dt, 0.5); if (air && this.grounded && this.landed > 2) { this.view.land = Math.min(1.6, this.landed / 6); sfx('land', null, Math.min(1, this.landed / 9)); if (this.landed > 12.5) G.hurt(this, (this.landed - 12.5) * 14, null, {}); } if (this.stepped) this.smooth -= this.stepped;
     }
     this.smooth *= Math.exp(-14 * dt); this.hspeed = Math.hypot(this.v.x, this.v.z); this.roll += ((this.sliding ? 0.06 : 0) - r * 0.012 - this.roll) * ease(8);
     if (this.grounded && !this.sliding && (this.stepT -= dt * this.hspeed) < 0) { this.stepT = this.sprinting ? 2.5 : 2.0; sfx('step', null, low ? 0.15 : this.sprinting ? 0.6 : 0.4); }
@@ -58,17 +64,19 @@ export class Player {
     if (this.reloading) { this.reloadT += dt / g.reload; if (!this.snd && this.reloadT > 0.14) { this.snd = 1; sfx(g.pump && !g.scope ? 'pump' : 'magout'); } if (this.snd === 1 && this.reloadT > 0.66) { this.snd = 2; sfx('magin'); } if (this.reloadT >= 1) { const n = Math.min(g.mag - am.mag, am.spare); am.mag += n; am.spare -= n; this.reloading = false; this.reloadT = 0; } }
     if (K.hitV && this.melee <= 0) { this.melee = 1; this.reloading = false; this.reloadT = 0; sfx('claw'); G.claw(this); }
     if (K.hitG && this.nades > 0 && this.throwing <= 0) { this.nades--; this.throwing = 1; this.reloading = false; this.reloadT = 0; sfx('pin'); const d = this.dir(), e = this.eye(); G.grenade(this, { x: e.x + d.x * 0.4, y: e.y, z: e.z + d.z * 0.4 }, { x: d.x * 17 + this.v.x * 0.5, y: d.y * 17 + 3.2, z: d.z * 17 + this.v.z * 0.5 }); }
-    const trig = g.auto ? mouse.left : mouse.hitLeft; if (mouse.hitLeft) this.wantFire = 0.14; this.wantFire = (this.wantFire || 0) - dt;
+    if (g.spin) this.spin = clamp((this.spin || 0) + (mouse.left ? dt : -dt) / g.spin, 0, 1); else this.spin = 0;
+    const trig = (g.auto ? mouse.left : mouse.hitLeft) && (!g.spin || this.spin >= 1); if (mouse.hitLeft) this.wantFire = 0.14; this.wantFire = (this.wantFire || 0) - dt;
     if ((trig || (!g.auto && this.wantFire > 0)) && this.cool <= 0 && this.melee <= 0.35 && this.throwing <= 0.3 && !this.climb && this.view.sp < 0.35) {
       if (am.mag <= 0) { if (mouse.hitLeft) sfx('dry'); this.startReload(); this.cool = 0.15; }
       else if (!this.reloading || am.mag > 0) {
         this.reloading = false; this.reloadT = 0; am.mag--; this.cool = 60 / g.rpm; this.wantFire = 0; this.shield = 0; if (g.pump) { this.cycle = 1.12; setTimeout(() => this.alive && sfx('pump', null, 0.8), 240); }
-        const e = this.eye(), sp = this.spread(), m = this.muzzle(); gunshot(g.sound); this.view.fire(g); this.seen = 1.6; G.noise(this); for (let i = 0; i < (g.pellets || 1); i++) G.shoot(this, e, this.dir(sp), g, { dmg: this.rage ? 1.6 : 1, from: m, quiet: i > 2 }); G.fx.light(m, '#ffb45a', 26);
-        const a = 1 - this.ads * 0.25; this.kx += g.kick[0] * RAD * a * (0.85 + Math.random() * 0.3); this.pitch = clamp(this.pitch + g.kick[0] * RAD * 0.42 * a, -1.53, 1.53); this.ky += (Math.random() - 0.5) * 2 * g.kick[1] * RAD; this.yaw += (Math.random() - 0.5) * g.kick[1] * RAD; this.bloom = Math.min(3, this.bloom + (g.auto ? 0.42 : 0.9)); G.shake(g.pump ? 0.16 : 0.035);
-        const c = Math.cos(this.yaw), z = Math.sin(this.yaw); G.fx.toss(G.fx.shells, m.x - this.dir().x * 0.5, m.y + 0.03, m.z - this.dir().z * 0.5, c * 2.2 + this.v.x, 2 + Math.random(), -z * 2.2 + this.v.z);
+        const e = this.eye(), sp = this.spread(), m = this.muzzle(); gunshot(g.sound); this.view.fire(g); this.seen = 1.6; G.noise(this); G.fire(this, g, e, sp, m); G.fx.light(m, g.hex || '#ffb45a', g.secret ? 12 : 26);
+        const a = 1 - this.ads * 0.25; this.kx += g.kick[0] * RAD * a * (0.85 + Math.random() * 0.3); this.pitch = clamp(this.pitch + g.kick[0] * RAD * 0.42 * a, -1.53, 1.53); this.ky += (Math.random() - 0.5) * 2 * g.kick[1] * RAD; this.yaw += (Math.random() - 0.5) * g.kick[1] * RAD; this.bloom = Math.min(3, this.bloom + (g.auto ? 0.42 : 0.9)); G.shake(g.pump || g.heavy ? 0.16 : 0.035);
+        if (!g.secret || g.spin) { const c = Math.cos(this.yaw), z = Math.sin(this.yaw); G.fx.toss(G.fx.shells, m.x - this.dir().x * 0.5, m.y + 0.03, m.z - this.dir().z * 0.5, c * 2.2 + this.v.x, 2 + Math.random(), -z * 2.2 + this.v.z); }
       }
     }
-    if (am.mag <= 0 && am.spare > 0 && this.cool <= 0 && !mouse.left) this.startReload();
+    if (am.mag <= 0 && am.spare > 0 && this.cool <= 0 && (!mouse.left || g.secret)) this.startReload();
+    if (g.secret && am.mag <= 0 && am.spare <= 0 && this.cool <= 0.15) { this.slots.length = 2; this.equip(this.slots[0]); G.hud.pop(`${g.name} IS EMPTY`, 0); }
   }
   muzzle() { const d = this.dir(), e = this.eye(), s = (1 - this.ads) * 0.13; return { x: e.x + d.x * 0.85 + Math.cos(this.yaw) * s, y: e.y + d.y * 0.85 - 0.05 - s * 0.6, z: e.z + d.z * 0.85 - Math.sin(this.yaw) * s }; }
 }

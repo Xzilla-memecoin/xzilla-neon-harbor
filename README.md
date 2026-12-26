@@ -7,9 +7,12 @@ A first-person shooter for PC, played in the browser with mouse and keyboard. XR
 - **Team Deathmatch:** 4 v 5 against bots, first to 50
 - **Boss Rush:** 12 waves with Rug Boss, Neon Overlord, Toxic Titan and Drill Colossus
 - **Co-op:** create a room, send the link, and fight the Scam Syndicate with up to 3 friends in either mode; computer teammates fill the team up to four
-- 5 weapons, 3 killstreak rewards, 3 difficulty levels
+- **4 maps:** Neon Harbor, Cold Storage, Moon Mine (low gravity), Rug Bazaar
+- **7 hidden weapons** in new places every match: rocket launcher, sticky bombs, black hole, rail sniper, lightning, flamethrower, minigun. Hidden ammo boxes refill everything
+- 5 standard weapons, 3 killstreak rewards, 3 difficulty levels
 
 ![Menu](images/menu.jpg)
+![Cold Storage, Moon Mine, Rug Bazaar](images/maps.jpg)
 
 ## Controls
 | Key | Action |
@@ -19,6 +22,7 @@ A first-person shooter for PC, played in the browser with mouse and keyboard. XR
 | Shift, Space, C | sprint, jump (hold to climb), crouch and slide |
 | R, G, V | reload, frag, claw |
 | 1 / 2 / Q / wheel | swap weapon |
+| F, E | hidden weapon, trade it for the one on the ground |
 | 3 / 4 / 5 | killstreaks |
 | Tab, Esc | scoreboard, pause |
 
@@ -26,7 +30,7 @@ A first-person shooter for PC, played in the browser with mouse and keyboard. XR
 Arvutimäng XZILLA tegelastega. Mängi ülaloleval lingil või laadi kaust alla ja tee topeltklõps failil `PLAY.bat` (vajab [Node.js](https://nodejs.org)-i).
 
 ## Run it locally
-`node tools/serve.mjs`, then open http://localhost:8090. No build step and nothing to install. `npm test` checks the map.
+`node tools/serve.mjs`, then open http://localhost:8090. No build step and nothing to install. `npm test` checks the maps.
 
 ## Co-op
 The host's browser runs the match and a small relay (`server/`, a Cloudflare Worker with a Durable Object) passes messages between the players of a room. It stores nothing. If the host leaves, the room closes.
@@ -37,7 +41,9 @@ To try it on one computer: `npx wrangler dev` in `server/`, then open the game w
 | File | What |
 |---|---|
 | `src/map.js`, `src/physics.js` | layout, collision, path finding |
+| `src/world.js`, `src/dress.js` | how the maps look |
 | `src/weapons.js`, `src/player.js` | weapons and movement |
+| `src/finds.js` | hidden weapons and ammo |
 | `src/bots.js` | soldiers, bosses, difficulty |
 | `src/characters.js` | all characters, in the match and in the menu |
 | `src/showcase.js` | the menu stage |

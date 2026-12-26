@@ -4,7 +4,7 @@ import { Body } from './bots.js';
 import { gunshot, sfx } from './audio.js';
 import { GUNS } from './weapons.js';
 
-const V = 1, HZ = 15, LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname), Q = new URLSearchParams(location.search);
+const V = 2, HZ = 15, LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname), Q = new URLSearchParams(location.search);
 const SERVER = (LOCAL && /^ws:\/\/(localhost|127\.0\.0\.1):\d+$/.test(Q.get('relay') || '') && Q.get('relay')) || 'wss://xzilla-neon-harbor.kombainain.workers.dev';
 const SITE = LOCAL ? 'https://xzilla-memecoin.github.io/xzilla-neon-harbor/' : location.origin + location.pathname;
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), v => ABC[v % ABC.length]).join('');
@@ -73,12 +73,12 @@ export class Net {
   }
 
   // ---------------------------------------------------------------- host
-  lobby() { if (!this.up) return; const s = { k: 'room', names: [clean(this.opt.name) || 'XRIDER', ...[...this.peers.values()].map(p => p.name)], mode: this.opt.mode, level: this.opt.level }; if (this.host) { this.tell(s); this.ui.room(s); } }
+  lobby() { if (!this.up) return; const s = { k: 'room', names: [clean(this.opt.name) || 'XRIDER', ...[...this.peers.values()].map(p => p.name)], mode: this.opt.mode, level: this.opt.level, map: this.opt.map }; if (this.host) { this.tell(s); this.ui.room(s); } }
   fromFriend(id, m) {
     const p = this.peers.get(id), G = this.g;
-    if (m.k === 'hi') { if (m.v !== V) return this.tell({ k: 'bye', c: 4426 }, id); if (p) return; const q = { id, name: clean(m.name) || 'FRIEND ' + id, gun: GUNS[m.gun] ? m.gun : 'ar', clock: new Clock(), c: 0 }; this.peers.set(id, q); this.tell({ k: 'hi', id }, id); this.lobby(); if (G.state === 'play') { this.tell(this.startMsg(), id); G.addFriend(q); G.fill(); } return; }
+    if (m.k === 'hi') { if (m.v !== V) return this.tell({ k: 'bye', c: 4426 }, id); if (p) return; const q = { id, name: clean(m.name) || 'FRIEND ' + id, gun: GUNS[m.gun] && !GUNS[m.gun].secret ? m.gun : 'ar', clock: new Clock(), c: 0 }; this.peers.set(id, q); this.tell({ k: 'hi', id }, id); this.lobby(); if (G.state === 'play') { this.tell(this.startMsg(), id); G.addFriend(q); G.fill(); } return; }
     if (!p) return; if (m.k === 'left') { this.peers.delete(id); if (p.actor) G.removeFriend(p); this.lobby(); if (G.state === 'play') G.hud.banner(`${p.name} LEFT`, '', 2); return; }
-    if (m.k === 'gun') { if (GUNS[m.gun]) p.gun = m.gun; return; }
+    if (m.k === 'gun') { if (GUNS[m.gun] && !GUNS[m.gun].secret) p.gun = m.gun; return; }
     const a = p.actor; if (m.k !== 'p' || !a || G.state !== 'play' || m.c !== p.c) return;
     if (a.alive) { const s = m.p; p.clock.sync(num(m.t, 0, 1e7)); a.push(num(m.t, 0, 1e7), num(s[0], -39, 39), num(s[1], 0, 30), num(s[2], -29, 29), num(s[3], -1e4, 1e4), num(s[4], -1.6, 1.6), s[5] | 0); if (GUNS[s[6]] && s[6] !== a.gunId) { a.gunId = s[6]; a.ch.hold(s[6]); this.ev('g', this.id(a), s[6]); } } a.score = num(s0(m.p[7]), 0, 1e7);
     for (const e of (m.e || []).slice(0, 60)) this.deed(a, e);
@@ -87,13 +87,14 @@ export class Net {
     const G = this.g, v = i => ({ x: num(e[i], -200, 200), y: num(e[i + 1], -20, 200), z: num(e[i + 2], -200, 200) }); if (!a.alive) return;
     if (e[0] === 's' && GUNS[e[2]]) { this.showShot(a, e); this.ev('s', this.id(a), e[2], ...e.slice(3, 9).map(x => r2(num(x, -200, 200))), e[9] | 0); a.shield = 0; G.noise(a); }
     else if (e[0] === 'h') { const t = G.actors.find(o => o.nid === e[1]); if (t && t.team !== a.team) G.hurt(t, num(e[2], 0, 480), a, e[5] ? { how: 'CLAW' } : { head: !!e[3], gun: GUNS[a.gunId].name, dist: num(e[4], 0, 200) }); }
-    else if (e[0] === 'n') G.grenade(a, v(1), v(4));
+    else if (e[0] === 'n') G.grenade(a, v(1), v(4), KINDS.includes(e[7]) ? e[7] : 'frag');
+    else if (e[0] === 't') { const f = G.finds.find(f => f.n === e[1]); if (f && Math.hypot(f.p.x - a.p.x, f.p.z - a.p.z) < 4) G.take(f, a, GUNS[e[2]]?.secret ? [e[2], num(e[3], 0, GUNS[e[2]].mag), num(e[4], 0, GUNS[e[2]].spare)] : null); }
     else if (e[0] === 'st') G.strike({ x: num(e[1], -60, 60), z: num(e[2], -60, 60) }, a);
     else if (e[0] === 'r') { a.rage = 14; a.maxHp = a.hp = 260; }
     else if (e[0] === 'f') G.hurt(a, num(e[1], 0, 300), null, {});
   }
   def(a) { return { n: this.id(a), id: a.id, team: a.team, name: a.isPlayer ? clean(this.opt.name) || 'XRIDER' : a.name, gun: a.isPlayer ? a.cur : a.gunId, tint: a.tint || 0, scale: a.scale || 1, boss: a.boss, hp: Math.round(a.maxHp || 100), human: a.isPlayer || a.human ? 1 : 0, peer: a.isPlayer ? 0 : a.peer?.id }; }
-  startMsg() { return { k: 'start', kind: this.g.match.kind, defs: [...this.by.values()].filter(a => this.g.actors.includes(a)).map(a => this.def(a)) }; }
+  startMsg() { return { k: 'start', kind: this.g.match.kind, map: this.g.map.id, finds: this.g.finds.map(f => [f.n, f.id, f.p.x, f.p.y, f.p.z, f.mag, f.spare]), defs: [...this.by.values()].filter(a => this.g.actors.includes(a)).map(a => this.def(a)) }; }
   began() { this.by.clear(); this.out.length = 0; this.tell(this.startMsg()); this.background(this.peers.size > 0); }
   match() { const M = this.g.match; return M.kind === 'tdm' ? [M.s[0], M.s[1], r2(M.time)] : [M.wave, M.lives, M.queue.length, M.size, M.cap]; }
   report() {
@@ -106,7 +107,7 @@ export class Net {
   fromHost(m) {
     const G = this.g;
     if (m.k === 'hi') { this.me = m.id; this.up = true; clearTimeout(this.slow); } else if (m.k === 'room') { this.ui.room(m); if (m.over && G.state !== 'menu') G.toMenu(); }
-    else if (m.k === 'start') { this.by.clear(); this.out.length = 0; this.clock.t = null; G.startFriend(m.kind); this.background(true); this.meet(m.defs); } else if (m.k === 's' && (G.state === 'play')) this.news(m);
+    else if (m.k === 'start') { this.by.clear(); this.out.length = 0; this.clock.t = null; G.startFriend(m.kind, m.map); for (const f of m.finds || []) G.addFind(...f.map(v => v ?? undefined)); this.background(true); this.meet(m.defs); } else if (m.k === 's' && (G.state === 'play')) this.news(m);
   }
   meet(defs) { const G = this.g; for (const d of defs) { if (this.by.has(d.n)) continue; if (d.peer === this.me) { G.player.nid = d.n; this.by.set(d.n, G.player); continue; } const a = new Puppet(G, d, this.clock); this.by.set(d.n, a); G.actors.push(a); if (d.boss) sfx('roar', null, 1); } }
   news(m) {
@@ -123,7 +124,10 @@ export class Net {
       case 'H': if (a === P && P.alive) { const by = this.by.get(e[3]); P.lastHurt = 0; sfx('hurt', null, 0.7); G.shake(Math.min(0.35, e[2] / 90)); if (by && by !== P) G.hud.damageFrom(Math.atan2(-(by.p.x - P.p.x), -(by.p.z - P.p.z))); } break;
       case 'sp': if (a === P) { this.c = e[4]; P.spawn({ x: e[2], z: e[3] }, this.opt.gun); G.back(); } break;
       case 'g': if (a && a !== P && GUNS[e[2]]) { a.gunId = e[2]; a.ch.hold(e[2]); } break;
-      case 'n': if (a && a !== P) G.grenade(a, { x: e[2], y: e[3], z: e[4] }, { x: e[5], y: e[6], z: e[7] }); break;
+      case 'n': if (a && a !== P) G.grenade(a, { x: e[2], y: e[3], z: e[4] }, { x: e[5], y: e[6], z: e[7] }, e[8]); break;
+      case 'fw': G.addFind(...e.slice(1)); break;
+      case 'ft': { const i = G.finds.findIndex(f => f.n === e[1]); if (i >= 0) { G.scene.remove(G.finds[i].m); G.finds.splice(i, 1); } if (this.by.get(e[2]) === P) G.got(e[3], e[4] ?? undefined, e[5] ?? undefined); break; }
+      case 'hm': if (a === P) { G.hud.hit(''); sfx('hit', null, 0.7); } break;
       case 'st': if (a && a !== P) G.strike({ x: e[2], z: e[3] }, a); break;
       case 'o': if (a) { G.projectile({ ...e[2], from: a, target: this.by.get(e[3]) }); if (G.t - (this.orbT ?? -1) > 0.1 || G.t < this.orbT) { this.orbT = G.t; sfx('orb', a.p, 1.3); } } break;
       case 'bs': if (a) G.slamFx(e[2], e[3], e[4]); break;
@@ -142,8 +146,9 @@ export class Net {
   }
 
   // ---------------------------------------------------------------- both
-  showShot(a, e) { const f = { x: +e[3], y: +e[4], z: +e[5] }, to = { x: +e[6], y: +e[7], z: +e[8] }; this.g.fx.tracer(f, to); gunshot(GUNS[e[2]].sound, a.p); a.ch.kick = 1; a.fireT = 0.12; a.seen = 1.6; if (e[9]) this.g.fx.burst(to, 5, 3, 0.3, 0.05, e[9] === 2 ? [2.4, 0.5, 2.2] : [1.4, 1.2, 0.9], { g: 8 }); }
+  showShot(a, e) { const f = { x: +e[3], y: +e[4], z: +e[5] }, to = { x: +e[6], y: +e[7], z: +e[8] }, k = { rail: 'rail', volt: 'volt', flame: 'flame' }[e[2]]; k ? this.g.trace(k, f, to) : this.g.fx.tracer(f, to); gunshot(GUNS[e[2]].sound, a.p); a.ch.kick = 1; a.fireT = 0.12; a.seen = 1.6; if (e[9]) this.g.fx.burst(to, 5, 3, 0.3, 0.05, e[9] === 2 ? [2.4, 0.5, 2.2] : [1.4, 1.2, 0.9], { g: 8 }); }
   shot(from, gun, o, at, hit) { if (!this.up || (this.guest && !from.isPlayer)) return; const v = [gun, r2(o.x), r2(o.y), r2(o.z), r2(at.x), r2(at.y), r2(at.z), hit]; this.guest ? this.ev('s', 0, ...v) : this.ev('s', this.id(from), ...v); }
   tick(dt) { if (!this.up || this.g.state !== 'play') return; this.clock.tick(dt); for (const p of this.peers.values()) p.clock.tick(dt); if ((this.acc += dt) < 1 / HZ) return; this.acc = Math.min(this.acc - 1 / HZ, 1 / HZ); this.host ? this.peers.size && this.report() : this.tellSelf(); }
 }
+const KINDS = ['frag', 'rocket', 'sticky', 'hole'];
 const s0 = v => +v || 0;
