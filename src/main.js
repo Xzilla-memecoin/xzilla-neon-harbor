@@ -146,7 +146,11 @@ class Game {
   }
 
   // ---------------------------------------------------------------- combat
-  allyTag() { this.tagMat ||= (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#5cc8ff'; g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 5; g.beginPath(); g.moveTo(10, 16); g.lineTo(54, 16); g.lineTo(32, 48); g.closePath(); g.stroke(); g.fill(); return new T.SpriteMaterial({ map: new T.CanvasTexture(c), depthTest: false, sizeAttenuation: false, transparent: true, fog: false, toneMapped: false }); })(); const s = new T.Sprite(this.tagMat); s.scale.setScalar(0.022); return s; }
+  // arrow over the head: blue for friends, seen through walls; red for enemies, only when the enemy is in plain sight
+  tag(team) {
+    const m = (this.tagMat ||= {})[team] ||= (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.fillStyle = team ? '#ff0d24' : '#5cc8ff'; g.strokeStyle = team ? 'rgba(20,0,4,.9)' : 'rgba(0,0,0,.6)'; g.lineWidth = team ? 7 : 5; g.lineJoin = 'round'; g.beginPath(); g.moveTo(10, 14); g.lineTo(54, 14); g.lineTo(32, 50); g.closePath(); g.stroke(); g.fill(); const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace; return new T.SpriteMaterial({ map, depthTest: !!team, depthWrite: false, sizeAttenuation: false, transparent: true, fog: false, toneMapped: false }); })();
+    const s = new T.Sprite(m); s.scale.setScalar(team ? 0.055 : 0.03); if (team) s.center.set(0.5, 0.2); return s;   // the tip stays above the head at any distance
+  }
   noise(who) { for (const a of this.actors) if (!a.isPlayer && !a.boss && a.alive && a.team !== who.team && !a.foe && Math.hypot(a.p.x - who.p.x, a.p.z - who.p.z) < 24 && Math.random() < 0.3) a.memory = { x: who.p.x, z: who.p.z, t: 5 }; }
   shoot(from, o, d, g, x) {
     const w = this.phys.ray(o, d, 160); let max = w ? w.t : 160, hit = null; for (const a of this.actors) if (a.alive && a.team !== from.team) { const h = a.hitBy(o, d, max); if (h) { hit = { a, head: h.head }; max = h.t; } }

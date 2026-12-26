@@ -16,7 +16,7 @@ export class Body {                                                       // wha
     this.g = game; this.id = id; this.team = team; this.name = o.name || CAST[id].name; this.p = { x: 0, y: 0, z: 0 }; this.v = { x: 0, y: 0, z: 0 }; this.scale = o.scale || 1; this.r = 0.35 * Math.min(2.4, this.scale); this.h = 1.8 * this.scale; this.grounded = true;
     this.yaw = 0; this.pitch = 0; this.kills = 0; this.deaths = 0; this.score = 0; this.alive = false; this.path = null; this.repath = 0; this.stuck = 0; this.crouch = 0; this.seen = 0; this.stepT = 0;
     this.ch = new Character(id, { gun: o.gun, scale: this.scale, tint: o.tint }); this.ch.root.visible = false; game.scene.add(this.ch.root);
-    if (team === 0) { this.tag = game.allyTag(); this.tag.position.y = 2.35; this.ch.root.add(this.tag); }
+    this.tag = game.tag(team); this.tag.position.y = (team ? 2.45 : 2.35) + (CAST[id].hover || 0); this.tag.scale.divideScalar(this.scale); this.ch.root.add(this.tag);
   }
   eye() { return { x: this.p.x, y: this.p.y + (1.52 - this.crouch * 0.32) * this.scale + (CAST[this.id].hover || 0) * this.scale, z: this.p.z }; }
   chest() { return { x: this.p.x, y: this.p.y + (1.02 - this.crouch * 0.26) * this.scale + (CAST[this.id].hover || 0) * this.scale, z: this.p.z }; }
