@@ -4,10 +4,11 @@ import { GUNS } from './weapons.js';
 import { gunshot, sfx } from './audio.js';
 
 export const LEVELS = {                                            // how good the enemy soldiers are
-  easy: { react: 0.62, err: 5.2, settle: 1.1, dmg: 0.42, turn: 4.5 },
-  normal: { react: 0.42, err: 3.8, settle: 1.7, dmg: 0.6, turn: 6.5 },
-  hard: { react: 0.26, err: 2.6, settle: 2.6, dmg: 0.82, turn: 9 },
-};
+  easy: { react: 0.75, err: 6.5, settle: 0.9, least: 3.2, wild: 0.6, dmg: 0.42, turn: 4.5 },
+  normal: { react: 0.55, err: 5.2, settle: 1.2, least: 2.3, wild: 0.45, dmg: 0.6, turn: 6.5 },
+  hard: { react: 0.35, err: 3.8, settle: 1.8, least: 1.5, wild: 0.25, dmg: 0.82, turn: 9 },
+};                                                                // err: spread in degrees at first sight, least: spread once settled, wild: share of bursts that start beside the target
+export const ALLY = { react: 0.5, err: 5, settle: 1.3, least: 2.1, wild: 0.4, dmg: 0.6, turn: 6.5 };   // computer teammates: about as good as normal enemies
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
 export const yawTo = (a, b) => Math.atan2(-(b.x - a.x), -(b.z - a.z));
 
@@ -57,7 +58,7 @@ export class Soldier extends Body {
       const c = f.chest(), d = Math.hypot(c.x - e.x, c.z - e.z), a = Math.abs(wrap(yawTo(this.p, f.p) - this.yaw)); if (d > 62 || (a > 1.15 && d > 3.5 && f !== this.foe && !(this.hurtBy === f && this.lastHurt < 1.5))) continue;
       const s = d + (f === this.foe ? -8 : 0) + a * 5; if (s < bs && (this.g.phys.sees(e, c) || this.g.phys.sees(e, f.eye()))) { bs = s; best = f; }
     }
-    if (best) { if (best !== this.foe) { this.aimed = -this.lv.react * rnd(0.8, 1.35); this.strafe = pick([-1, 1]); this.duck = Math.random() < 0.25; } this.foe = best; this.memory = { x: best.p.x, z: best.p.z, t: 5 }; }
+    if (best) { if (best !== this.foe) { this.aimed = -this.lv.react * rnd(0.8, 1.35); this.strafe = pick([-1, 1]); this.duck = Math.random() < 0.25; if (this.lv.wild) { this.fresh = true; this.burst = 0; } } this.foe = best; this.memory = { x: best.p.x, z: best.p.z, t: 5 }; }
     else { if (this.foe && !this.path) this.path = null; this.foe = null; }
   }
   update(dt) {
@@ -87,9 +88,10 @@ export class Soldier extends Body {
       if (this.aimed > 0 && this.rel <= 0 && Math.abs(wrap(yawTo(this.p, f.p) - this.yaw)) < 0.16) {
         if (this.pause > 0) this.pause -= dt;
         else if (this.cool <= 0) {
-          this.cool = 60 / g.rpm * (g.auto ? 1.12 : this.gunId === 'sniper' ? 1.7 : 1.35); const run = Math.hypot(f.v.x, f.v.z), err = (this.lv.err * Math.exp(-this.aimed * this.lv.settle * 0.5) + this.lv.err * 0.24 + run * 0.16) * 0.0175 * (this.gunId === 'sniper' ? 0.6 : 1);
-          const n = g.pellets || 1; this.fireT = 0.12; this.ch.kick = 1; this.seen = 1.6; gunshot(g.sound, this.p); G.noise(this);
-          for (let i = 0; i < n; i++) { const k = g.pellets ? err + 0.04 : err, yw = Math.atan2(-(c.x - e.x), -(c.z - e.z)) + (Math.random() + Math.random() - 1) * k, pt = Math.atan2(c.y + 0.12 - e.y, d) + (Math.random() + Math.random() - 1) * k, D = { x: -Math.sin(yw) * Math.cos(pt), y: Math.sin(pt), z: -Math.cos(yw) * Math.cos(pt) }; G.shoot(this, e, D, g, { dmg: this.lv.dmg * (this.gunId === 'sniper' ? 0.8 : 1), from: { x: e.x + D.x * 0.8 + Math.cos(this.yaw) * 0.12, y: e.y - 0.42, z: e.z + D.z * 0.8 }, quiet: i > 0 }); }
+          this.cool = 60 / g.rpm * (g.auto ? 1.12 : this.gunId === 'sniper' ? 1.7 : 1.35); const run = Math.hypot(f.v.x, f.v.z), err = (this.lv.err * Math.exp(-this.aimed * this.lv.settle * 0.5) + this.lv.least + run * (this.lv.wild ? 0.3 : 0.16)) * 0.0175 * (this.gunId === 'sniper' ? (this.lv.wild ? 0.4 : 0.6) : 1);
+          if (!this.burst || !g.auto) { this.off = this.fresh || Math.random() < this.lv.wild ? pick([-1, 1]) * rnd(0.9, 1.5) : 0; this.fresh = false; }   // the first shots at a new target always go beside it, then the burst walks in
+          const n = g.pellets || 1, beside = Math.atan2(this.off * Math.max(0, 1 - this.burst / 7), Math.max(d, 1)); this.fireT = 0.12; this.ch.kick = 1; this.seen = 1.6; gunshot(g.sound, this.p); G.noise(this);
+          for (let i = 0; i < n; i++) { const k = g.pellets ? err + 0.04 : err, yw = Math.atan2(-(c.x - e.x), -(c.z - e.z)) + beside + (Math.random() + Math.random() - 1) * k, pt = Math.atan2(c.y + 0.12 - e.y, d) + (Math.random() + Math.random() - 1) * k, D = { x: -Math.sin(yw) * Math.cos(pt), y: Math.sin(pt), z: -Math.cos(yw) * Math.cos(pt) }; G.shoot(this, e, D, g, { dmg: this.lv.dmg * (this.gunId === 'sniper' ? 0.8 : 1), from: { x: e.x + D.x * 0.8 + Math.cos(this.yaw) * 0.12, y: e.y - 0.42, z: e.z + D.z * 0.8 }, quiet: i > 0 }); }
           if (--this.mag <= 0) this.rel = g.reload * 1.25; if (++this.burst > (g.auto ? 4 + Math.random() * 6 : 1)) { this.burst = 0; this.pause = g.auto ? rnd(0.18, 0.5) : 0.05; }
         }
       }

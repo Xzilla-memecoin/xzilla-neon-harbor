@@ -4,9 +4,9 @@ A first-person shooter for PC, played in the browser with mouse and keyboard. XR
 
 **▶ Play: https://xzilla-memecoin.github.io/xzilla-neon-harbor/** (Chrome or Edge on a computer)
 
-- **Team Deathmatch:** 5 v 5 against bots, first to 50
+- **Team Deathmatch:** 4 v 5 against bots, first to 50
 - **Boss Rush:** 12 waves with Rug Boss, Neon Overlord, Toxic Titan and Drill Colossus
-- **Co-op:** create a room, send the link, and fight the Scam Syndicate with up to 3 friends in either mode, with no computer teammates
+- **Co-op:** create a room, send the link, and fight the Scam Syndicate with up to 3 friends in either mode; computer teammates fill the team up to four
 - 5 weapons, 3 killstreak rewards, 3 difficulty levels
 
 ![Menu](images/menu.jpg)

@@ -10,7 +10,8 @@ import { buildWorld } from './world.js';
 import { FX } from './fx.js';
 import { GUNS, ViewModel } from './weapons.js';
 import { Player } from './player.js';
-import { Soldier, Boss, LEVELS } from './bots.js';
+import { Soldier, Boss, LEVELS, ALLY } from './bots.js';
+const CREW = 4, NPCS = [['HODLER', 'hodler', 'ar'], ['SPIKE', 'xrider', 'smg', 1], ['DIAMOND', 'hodler', 'sniper']];   // the player's team is always four
 import { loadModels } from './characters.js';
 import { Showcase } from './showcase.js';
 import { HUD } from './hud.js';
@@ -75,18 +76,26 @@ class Game {
   go() { this.hud.show(true); this.screen(null); $('respawn').hidden = true; this.paused = false; this.state = 'play'; this.last = performance.now(); sfx('go'); }
   async start() {
     if (this.net?.guest) return; if (this.net && !this.net.peers.size) return this.toMenu(); initAudio(); setVolume(opt.vol); this.lock(); const P = this.fresh(), pals = this.net ? [...this.net.peers.values()] : [];
-    const lv = LEVELS[opt.level], ally = LEVELS.normal, add = (id, team, o) => { const s = new Soldier(this, id, team, { level: team ? lv : ally, ...o }); this.actors.push(s); return s; };
+    const add = (id, team, o) => { const s = new Soldier(this, id, team, { level: LEVELS[opt.level], ...o }); this.actors.push(s); return s; };
     if (opt.mode === 'tdm') {
       this.match = { kind: 'tdm', s: [0, 0], goal: 50, time: 600, queue: [] }; this.hunt = 0.55;
-      if (!this.net) [['HODLER', 'hodler', 'ar'], ['SPIKE', 'xrider', 'smg', 1], ['DIAMOND', 'hodler', 'sniper'], ['CREST', 'xrider', 'shotgun', 2]].forEach(([name, id, gun, tint]) => add(id, 0, { name, gun, tint }));
       [['RUGGER', 'rugger', 'smg'], ['FUDSTER', 'fudster', 'ar'], ['KOL', 'kol', 'ar'], ['SNAKE', 'snake', 'sniper'], ['PONZI', 'rugger', 'shotgun']].forEach(([name, id, gun]) => add(id, 1, { name, gun }));
       const c = [0, 0]; for (const a of this.actors) { const s = this.map.spawns.filter(s => s.team === a.team)[c[a.team]++]; a.isPlayer ? a.spawn(s, opt.gun) : a.spawn(s); a.shield = 3; }
       this.hud.banner('TAKE THE HARBOR', 'First crew to 50 kills', 3.2);
     } else {
-      this.match = { kind: 'boss', s: [0, 0], wave: 0, lives: (opt.level === 'easy' ? 5 : 3) + pals.length * 2, cap: 5 + pals.length * 2, queue: [], size: 1, rest: 2.5, t: 0 }; this.hunt = 1; P.spawn(this.map.spawns[1], opt.gun); if (!this.net) [['HODLER', 'hodler', 'ar'], ['SPIKE', 'xrider', 'smg', 1]].forEach(([name, id, gun, tint], i) => add(id, 0, { name, gun, tint, hp: 240 }).spawn(this.map.spawns[3 + i]));
+      this.match = { kind: 'boss', s: [0, 0], wave: 0, lives: (opt.level === 'easy' ? 5 : 3) + pals.length * 2, cap: 5 + pals.length * 2, queue: [], size: 1, rest: 2.5, t: 0 }; this.hunt = 1; P.spawn(this.map.spawns[1], opt.gun);
       this.hud.banner('BOSS RUSH', 'Survive 12 waves. A boss every third.', 3.2);
     }
-    this.net?.began(); pals.forEach(p => this.addFriend(p, this.map.spawns[p.id + 1])); this.go();   // friends start side by side, with no computer teammates
+    this.net?.began(); pals.forEach(p => this.addFriend(p, this.map.spawns[p.id + 1])); this.fill(true); this.go();   // friends start side by side
+  }
+  fill(start) {                                                    // people first, computer teammates in the empty places
+    const crew = () => this.actors.filter(a => a.team === 0), npc = a => !a.isPlayer && !a.human;
+    while (crew().length > CREW && crew().some(npc)) { const a = crew().filter(npc).pop(); a.alive = false; a.remove(); this.actors.splice(this.actors.indexOf(a), 1); }
+    for (const [name, id, gun, tint] of NPCS) {
+      if (crew().length >= CREW) break; if (crew().some(a => npc(a) && a.name === name)) continue;
+      const at = start ? this.map.spawns.find(s => s.team === 0 && !crew().some(a => Math.hypot(a.p.x - s.x, a.p.z - s.z) < 1)) : this.spawnPoint(0), a = new Soldier(this, id, 0, { name, gun, tint, level: ALLY, hp: this.match.kind === 'boss' ? 240 : 100 });
+      this.actors.push(a); a.spawn(at); a.shield = 3;
+    }
   }
 
   // ---------------------------------------------------------------- co-op
@@ -99,12 +108,12 @@ class Game {
     this.actors.push(a); this.spawnFriend(a, at); a.shield = 3; this.net.background(true); if (this.state === 'play') this.hud.banner(`${p.name} JOINED`, '', 2);
   }
   spawnFriend(a, s) { a.place(s); a.revive(); a.hp = a.maxHp = 100; a.rage = 0; a.lastHurt = 9; a.shield = 1.5; a.peer.clock.t = null; this.net.ev('sp', this.net.id(a), s.x, s.z, ++a.peer.c); }
-  removeFriend(p) { const a = p.actor, i = this.actors.indexOf(a); p.actor = null; a.alive = false; a.remove(); if (i >= 0) this.actors.splice(i, 1); }
+  removeFriend(p) { const a = p.actor, i = this.actors.indexOf(a); p.actor = null; a.alive = false; a.remove(); if (i >= 0) this.actors.splice(i, 1); if (this.state === 'play') this.fill(); }
   back() { $('respawn').hidden = true; }
   roomMenu() {
     const name = $('rname'), code = $('rcode'), say = t => { $('rmsg').textContent = t; }, show = on => { $('rjoin').hidden = on; $('rin').hidden = !on; }; name.value = opt.name; name.oninput = () => { opt.name = name.value; save(); }; code.oninput = () => { code.value = cleanCode(code.value); };
     const enter = f => { initAudio(); sfx('ui'); this.net?.leave(); say('Connecting…'); $('rjoin').classList.add('busy'); const n = this.net = new Net(this, opt, { room: s => { if (n === this.net) draw(s); }, gone: t => { if (n === this.net) { this.net = null; if (this.state !== 'menu') this.toMenu(); this.screen('room'); show(false); $('rjoin').classList.remove('busy'); say(t); } } }); f(n); };
-    const draw = s => { const old = this.roomState?.code === this.net.code ? this.roomState.names : null, fresh = old ? s.names.filter(t => !old.includes(t)) : []; if (fresh.length) sfx('ready'); this.roomState = { code: this.net.code, names: s.names, mode: s.mode, level: s.level }; const n = this.net; show(true); $('rjoin').classList.remove('busy'); say(''); $('rbig').textContent = n.code; $('rlist').replaceChildren(...s.names.map((t, i) => { const l = document.createElement('li'); l.textContent = t + (i ? '' : ' (host)'); if (fresh.includes(t)) l.className = 'new'; return l; })); if (s.names.length < 2) { const l = document.createElement('li'); l.className = 'empty'; l.textContent = 'Waiting for a friend…'; $('rlist').append(l); } $('rstart').disabled = s.names.length < 2; $('rhost').hidden = n.guest; $('rstart').hidden = n.guest; $('rwait').textContent = n.guest ? `${s.mode === 'tdm' ? 'Team Deathmatch' : 'Boss Rush'}, ${s.level}. The host starts the match.` : s.names.length < 2 ? 'Send the link to a friend. You can start when they are here.' : `${s.names.slice(1).join(', ')} ${s.names.length > 2 ? 'are' : 'is'} in the room. Start when you are ready.`; $('again').hidden = n.guest; };
+    const draw = s => { const old = this.roomState?.code === this.net.code ? this.roomState.names : null, fresh = old ? s.names.filter(t => !old.includes(t)) : []; if (fresh.length) sfx('ready'); this.roomState = { code: this.net.code, names: s.names, mode: s.mode, level: s.level }; const n = this.net; show(true); $('rjoin').classList.remove('busy'); say(''); $('rbig').textContent = n.code; $('rlist').replaceChildren(...s.names.map((t, i) => { const l = document.createElement('li'); l.textContent = t + (i ? '' : ' (host)'); if (fresh.includes(t)) l.className = 'new'; return l; })); if (s.names.length < 2) { const l = document.createElement('li'); l.className = 'empty'; l.textContent = 'Waiting for a friend…'; $('rlist').append(l); } $('rstart').disabled = s.names.length < 2; $('rhost').hidden = n.guest; $('rstart').hidden = n.guest; $('rwait').textContent = n.guest ? `${s.mode === 'tdm' ? 'Team Deathmatch' : 'Boss Rush'}, ${s.level}. The host starts the match.` : s.names.length < 2 ? 'Send the link to a friend. You can start when they are here.' : `${s.names.slice(1).join(', ')} ${s.names.length > 2 ? 'are' : 'is'} in the room. Computer teammates fill the team up to four.`; $('again').hidden = n.guest; };
     $('coop').onclick = () => { initAudio(); sfx('ui'); show(false); say(''); this.screen('room'); }; $('rback').onclick = () => this.leaveRoom(); $('rmake').onclick = () => enter(n => n.create()); $('rgo').onclick = () => { if (code.value.length < 5) return say('The code has 5 characters.'); enter(n => n.join(code.value)); }; code.onkeydown = e => { if (e.key === 'Enter') $('rgo').click(); }; $('rstart').onclick = () => this.start();
     $('rcopy').onclick = async () => { let ok = true; try { await navigator.clipboard.writeText(this.net.link); } catch (_) { ok = false; } $('rcopy').textContent = ok ? 'Link copied' : this.net.link; setTimeout(() => { $('rcopy').textContent = 'Copy link for a friend'; }, 2500); };
     if (codeFromLink().length === 5) { code.value = codeFromLink(); this.invited = true; }
@@ -121,7 +130,7 @@ class Game {
     else {
       const left = this.actors.filter(a => a.team === 1 && a.alive).length;
       if (M.rest > 0) { if ((M.rest -= dt) <= 0) this.nextWave(); }
-      else { if ((M.t -= dt) < 0 && M.queue.length && left < (opt.level === 'hard' ? 7 : 5)) { M.t = 0.7; M.queue.shift()(); } if (!M.queue.length && !left) { if (M.wave >= 12) return this.finish(true); M.rest = 5; this.cleared(); this.net?.ev('c'); for (const a of this.actors) if (a.team === 0 && !a.isPlayer && !a.human && !a.alive) this.later.push({ t: 1.5, f: () => a.spawn(this.spawnPoint(0)) }); } }
+      else { if ((M.t -= dt) < 0 && M.queue.length && left < (opt.level === 'hard' ? 7 : 5)) { M.t = 0.7; M.queue.shift()(); } if (!M.queue.length && !left) { if (M.wave >= 12) return this.finish(true); M.rest = 5; this.cleared(); this.net?.ev('c'); for (const a of this.actors) if (a.team === 0 && !a.isPlayer && !a.human && !a.alive) this.later.push({ t: 1.5, f: () => this.actors.includes(a) && a.spawn(this.spawnPoint(0)) }); } }
     }
     for (const a of [...this.actors]) if (!a.alive) {
       if (a.isPlayer || a.human) { a.wait -= dt; const out = M.kind === 'boss' && M.lives <= 0 && !a.again; if (a.isPlayer) this.waiting(out); if (a.wait > 0) continue; if (out) { if (!this.actors.some(o => o.alive && (o.isPlayer || o.human))) return this.finish(false); continue; } a.again = 0; const s = this.spawnPoint(0); if (a.human) this.spawnFriend(a, s); else { this.back(); a.spawn(s, opt.gun); } }

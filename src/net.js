@@ -76,7 +76,7 @@ export class Net {
   lobby() { if (!this.up) return; const s = { k: 'room', names: [clean(this.opt.name) || 'XRIDER', ...[...this.peers.values()].map(p => p.name)], mode: this.opt.mode, level: this.opt.level }; if (this.host) { this.tell(s); this.ui.room(s); } }
   fromFriend(id, m) {
     const p = this.peers.get(id), G = this.g;
-    if (m.k === 'hi') { if (m.v !== V) return this.tell({ k: 'bye', c: 4426 }, id); if (p) return; const q = { id, name: clean(m.name) || 'FRIEND ' + id, gun: GUNS[m.gun] ? m.gun : 'ar', clock: new Clock(), c: 0 }; this.peers.set(id, q); this.tell({ k: 'hi', id }, id); this.lobby(); if (G.state === 'play') { this.tell(this.startMsg(), id); G.addFriend(q); } return; }
+    if (m.k === 'hi') { if (m.v !== V) return this.tell({ k: 'bye', c: 4426 }, id); if (p) return; const q = { id, name: clean(m.name) || 'FRIEND ' + id, gun: GUNS[m.gun] ? m.gun : 'ar', clock: new Clock(), c: 0 }; this.peers.set(id, q); this.tell({ k: 'hi', id }, id); this.lobby(); if (G.state === 'play') { this.tell(this.startMsg(), id); G.addFriend(q); G.fill(); } return; }
     if (!p) return; if (m.k === 'left') { this.peers.delete(id); if (p.actor) G.removeFriend(p); this.lobby(); if (G.state === 'play') G.hud.banner(`${p.name} LEFT`, '', 2); return; }
     if (m.k === 'gun') { if (GUNS[m.gun]) p.gun = m.gun; return; }
     const a = p.actor; if (m.k !== 'p' || !a || G.state !== 'play' || m.c !== p.c) return;
