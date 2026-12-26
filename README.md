@@ -6,7 +6,7 @@ A first-person shooter for PC, played in the browser with mouse and keyboard. XR
 
 - **Team Deathmatch:** 5 v 5 against bots, first to 50
 - **Boss Rush:** 12 waves with Rug Boss, Neon Overlord, Toxic Titan and Drill Colossus
-- **Co-op:** create a room, send the link, and fight the Scam Syndicate with up to 3 friends in either mode
+- **Co-op:** create a room, send the link, and fight the Scam Syndicate with up to 3 friends in either mode, with no computer teammates
 - 5 weapons, 3 killstreak rewards, 3 difficulty levels
 
 ![Menu](images/menu.jpg)

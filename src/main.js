@@ -74,19 +74,19 @@ class Game {
   fresh() { this.wipe(); const P = this.player; P.kills = P.deaths = P.score = 0; P.best = 0; P.heads = 0; this.actors = [P]; this.ready = [0, 0, 0]; this.scan = 0; this.multi = 0; this.t = 0; this.lastKill = -99; this.shotsFired = this.shotsHit = 0; return P; }
   go() { this.hud.show(true); this.screen(null); $('respawn').hidden = true; this.paused = false; this.state = 'play'; this.last = performance.now(); sfx('go'); }
   async start() {
-    if (this.net?.guest) return; initAudio(); setVolume(opt.vol); this.lock(); const P = this.fresh(), pals = this.net ? [...this.net.peers.values()] : [];
+    if (this.net?.guest) return; if (this.net && !this.net.peers.size) return this.toMenu(); initAudio(); setVolume(opt.vol); this.lock(); const P = this.fresh(), pals = this.net ? [...this.net.peers.values()] : [];
     const lv = LEVELS[opt.level], ally = LEVELS.normal, add = (id, team, o) => { const s = new Soldier(this, id, team, { level: team ? lv : ally, ...o }); this.actors.push(s); return s; };
     if (opt.mode === 'tdm') {
       this.match = { kind: 'tdm', s: [0, 0], goal: 50, time: 600, queue: [] }; this.hunt = 0.55;
-      [['HODLER', 'hodler', 'ar'], ['SPIKE', 'xrider', 'smg', 1], ['DIAMOND', 'hodler', 'sniper'], ['CREST', 'xrider', 'shotgun', 2]].forEach(([name, id, gun, tint]) => add(id, 0, { name, gun, tint }));
+      if (!this.net) [['HODLER', 'hodler', 'ar'], ['SPIKE', 'xrider', 'smg', 1], ['DIAMOND', 'hodler', 'sniper'], ['CREST', 'xrider', 'shotgun', 2]].forEach(([name, id, gun, tint]) => add(id, 0, { name, gun, tint }));
       [['RUGGER', 'rugger', 'smg'], ['FUDSTER', 'fudster', 'ar'], ['KOL', 'kol', 'ar'], ['SNAKE', 'snake', 'sniper'], ['PONZI', 'rugger', 'shotgun']].forEach(([name, id, gun]) => add(id, 1, { name, gun }));
       const c = [0, 0]; for (const a of this.actors) { const s = this.map.spawns.filter(s => s.team === a.team)[c[a.team]++]; a.isPlayer ? a.spawn(s, opt.gun) : a.spawn(s); a.shield = 3; }
       this.hud.banner('TAKE THE HARBOR', 'First crew to 50 kills', 3.2);
     } else {
-      this.match = { kind: 'boss', s: [0, 0], wave: 0, lives: (opt.level === 'easy' ? 5 : 3) + pals.length * 2, cap: 5 + pals.length * 2, queue: [], size: 1, rest: 2.5, t: 0 }; this.hunt = 1; P.spawn(this.map.spawns[1], opt.gun); [['HODLER', 'hodler', 'ar'], ['SPIKE', 'xrider', 'smg', 1]].forEach(([name, id, gun, tint], i) => add(id, 0, { name, gun, tint, hp: 240 }).spawn(this.map.spawns[3 + i]));
+      this.match = { kind: 'boss', s: [0, 0], wave: 0, lives: (opt.level === 'easy' ? 5 : 3) + pals.length * 2, cap: 5 + pals.length * 2, queue: [], size: 1, rest: 2.5, t: 0 }; this.hunt = 1; P.spawn(this.map.spawns[1], opt.gun); if (!this.net) [['HODLER', 'hodler', 'ar'], ['SPIKE', 'xrider', 'smg', 1]].forEach(([name, id, gun, tint], i) => add(id, 0, { name, gun, tint, hp: 240 }).spawn(this.map.spawns[3 + i]));
       this.hud.banner('BOSS RUSH', 'Survive 12 waves. A boss every third.', 3.2);
     }
-    this.net?.began(); pals.forEach(p => this.addFriend(p)); this.go();
+    this.net?.began(); pals.forEach(p => this.addFriend(p, this.map.spawns[p.id + 1])); this.go();   // friends start side by side, with no computer teammates
   }
 
   // ---------------------------------------------------------------- co-op
@@ -94,17 +94,17 @@ class Game {
     initAudio(); setVolume(opt.vol); const P = this.fresh(); this.match = { kind, s: [0, 0], goal: 50, time: 600, wave: 0, lives: 3, cap: 5, size: 1, queue: [] }; P.nid = undefined; P.spawn(this.map.spawns[1], opt.gun); this.lock();
     this.hud.banner(kind === 'tdm' ? 'TAKE THE HARBOR' : 'BOSS RUSH', kind === 'tdm' ? 'First crew to 50 kills' : 'Survive 12 waves. A boss every third.', 3.2); this.go();
   }
-  addFriend(p) {                                                   // takes the place of one computer teammate
-    const sub = this.actors.find(a => a.team === 0 && !a.isPlayer && !a.human), at = sub?.alive ? { x: sub.p.x, z: sub.p.z } : this.spawnPoint(0), a = new Puppet(this, { id: 'xrider', team: 0, name: p.name, gun: p.gun, tint: p.id === 1 ? 3 : p.id === 2 ? 4 : 1, hp: 100, human: 1 }, p.clock);
-    a.tint = p.id === 1 ? 3 : p.id === 2 ? 4 : 1; a.auth = true; a.peer = p; a.sub = sub; p.actor = a; if (sub) { sub.alive = false; sub.remove(); this.actors.splice(this.actors.indexOf(sub), 1); } this.actors.push(a); this.spawnFriend(a, at); a.shield = 3; this.net.background(true); if (this.state === 'play') this.hud.banner(`${p.name} JOINED`, '', 2);
+  addFriend(p, at = this.spawnPoint(0)) {
+    const tint = p.id === 1 ? 3 : p.id === 2 ? 4 : 1, a = p.actor = new Puppet(this, { id: 'xrider', team: 0, name: p.name, gun: p.gun, tint, hp: 100, human: 1 }, p.clock); a.tint = tint; a.auth = true; a.peer = p;
+    this.actors.push(a); this.spawnFriend(a, at); a.shield = 3; this.net.background(true); if (this.state === 'play') this.hud.banner(`${p.name} JOINED`, '', 2);
   }
   spawnFriend(a, s) { a.place(s); a.revive(); a.hp = a.maxHp = 100; a.rage = 0; a.lastHurt = 9; a.shield = 1.5; a.peer.clock.t = null; this.net.ev('sp', this.net.id(a), s.x, s.z, ++a.peer.c); }
-  removeFriend(p) { const a = p.actor, sub = a.sub; p.actor = null; a.alive = false; a.remove(); const i = this.actors.indexOf(a); if (i < 0) return; this.actors.splice(i, 1); if (sub && this.state === 'play') { sub.nid = undefined; this.scene.add(sub.ch.root); this.actors.push(sub); sub.spawn(this.spawnPoint(0)); } }
+  removeFriend(p) { const a = p.actor, i = this.actors.indexOf(a); p.actor = null; a.alive = false; a.remove(); if (i >= 0) this.actors.splice(i, 1); }
   back() { $('respawn').hidden = true; }
   roomMenu() {
     const name = $('rname'), code = $('rcode'), say = t => { $('rmsg').textContent = t; }, show = on => { $('rjoin').hidden = on; $('rin').hidden = !on; }; name.value = opt.name; name.oninput = () => { opt.name = name.value; save(); }; code.oninput = () => { code.value = cleanCode(code.value); };
     const enter = f => { initAudio(); sfx('ui'); this.net?.leave(); say('Connecting…'); $('rjoin').classList.add('busy'); const n = this.net = new Net(this, opt, { room: s => { if (n === this.net) draw(s); }, gone: t => { if (n === this.net) { this.net = null; if (this.state !== 'menu') this.toMenu(); this.screen('room'); show(false); $('rjoin').classList.remove('busy'); say(t); } } }); f(n); };
-    const draw = s => { this.roomState = { names: s.names, mode: s.mode, level: s.level }; const n = this.net; show(true); $('rjoin').classList.remove('busy'); say(''); $('rbig').textContent = n.code; $('rlist').replaceChildren(...s.names.map((t, i) => { const l = document.createElement('li'); l.textContent = t + (i ? '' : ' (host)'); return l; })); $('rhost').hidden = n.guest; $('rstart').hidden = n.guest; $('rwait').textContent = n.guest ? `${s.mode === 'tdm' ? 'Team Deathmatch' : 'Boss Rush'}, ${s.level}. The host starts the match.` : s.names.length < 2 ? 'Send the link to a friend. You can start now, they can join later too.' : 'Everyone is here? Start the match.'; $('again').hidden = n.guest; };
+    const draw = s => { const old = this.roomState?.code === this.net.code ? this.roomState.names : null, fresh = old ? s.names.filter(t => !old.includes(t)) : []; if (fresh.length) sfx('ready'); this.roomState = { code: this.net.code, names: s.names, mode: s.mode, level: s.level }; const n = this.net; show(true); $('rjoin').classList.remove('busy'); say(''); $('rbig').textContent = n.code; $('rlist').replaceChildren(...s.names.map((t, i) => { const l = document.createElement('li'); l.textContent = t + (i ? '' : ' (host)'); if (fresh.includes(t)) l.className = 'new'; return l; })); if (s.names.length < 2) { const l = document.createElement('li'); l.className = 'empty'; l.textContent = 'Waiting for a friend…'; $('rlist').append(l); } $('rstart').disabled = s.names.length < 2; $('rhost').hidden = n.guest; $('rstart').hidden = n.guest; $('rwait').textContent = n.guest ? `${s.mode === 'tdm' ? 'Team Deathmatch' : 'Boss Rush'}, ${s.level}. The host starts the match.` : s.names.length < 2 ? 'Send the link to a friend. You can start when they are here.' : `${s.names.slice(1).join(', ')} ${s.names.length > 2 ? 'are' : 'is'} in the room. Start when you are ready.`; $('again').hidden = n.guest; };
     $('coop').onclick = () => { initAudio(); sfx('ui'); show(false); say(''); this.screen('room'); }; $('rback').onclick = () => this.leaveRoom(); $('rmake').onclick = () => enter(n => n.create()); $('rgo').onclick = () => { if (code.value.length < 5) return say('The code has 5 characters.'); enter(n => n.join(code.value)); }; code.onkeydown = e => { if (e.key === 'Enter') $('rgo').click(); }; $('rstart').onclick = () => this.start();
     $('rcopy').onclick = async () => { let ok = true; try { await navigator.clipboard.writeText(this.net.link); } catch (_) { ok = false; } $('rcopy').textContent = ok ? 'Link copied' : this.net.link; setTimeout(() => { $('rcopy').textContent = 'Copy link for a friend'; }, 2500); };
     if (codeFromLink().length === 5) { code.value = codeFromLink(); this.invited = true; }
