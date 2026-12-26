@@ -72,7 +72,7 @@ export function sfx(name, at, k = 1) {
 // ---------------------------------------------------------------- sound files
 const DIR = new URL('../sounds/', import.meta.url), bank = {}, last = {}; let started = false;
 // how loud each one is next to the others; everything not listed is 1
-const LEVEL = { step_harbor: 0.2, step_cold: 0.22, step_moon: 0.22, step_bazaar: 0.2, swap: 0.3, land: 0.4, slide: 0.45, bounce: 0.45, dry: 0.4, beep: 0.5, magout: 0.8, magin: 0.65, pump: 0.6, pin: 0.6, claw: 0.8, pickup: 0.6, kill: 0.8, hurt: 0.6, die: 0.7, scan: 0.7, ready: 0.7, heart: 0.8, orb: 0.8, splash: 0.7, stomp: 0.8, spin: 0.5, boom: 3.6, gun_ar: 1.5, gun_smg: 1.5, gun_pistol: 1.4, gun_mini: 1.5, gun_shotgun: 1.5, gun_sniper: 1.7, gun_rail: 1.7, gun_launcher: 1.4, gun_sticky: 1.4, gun_hole: 1.5, gun_volt: 1.8, gun_flame: 1.7 };
+const LEVEL = { step_harbor: 0.2, step_cold: 0.22, step_moon: 0.22, step_bazaar: 0.2, swap: 0.3, land: 0.4, slide: 0.45, bounce: 0.45, dry: 0.4, beep: 0.5, magout: 0.8, magin: 0.65, pump: 0.6, pin: 0.6, claw: 0.8, pickup: 0.6, kill: 0.8, hurt: 0.6, die: 0.7, scan: 0.7, ready: 0.7, heart: 0.8, orb: 0.8, splash: 0.7, stomp: 0.8, spin: 0.5, boom: 3.6, gun_ar: 1.5, gun_smg: 1.5, gun_pistol: 1.4, gun_mini: 1.5, gun_shotgun: 1.5, gun_sniper: 1.7, gun_rail: 1.7, gun_launcher: 1.4, gun_sticky: 1.4, gun_hole: 1.5, gun_volt: 2.6, gun_flame: 1.7 };
 const TAIL = { gun_ar: 0.55, gun_smg: 0.45, gun_mini: 0.4, gun_pistol: 0.5, step_harbor: 0.35, step_cold: 0.45, step_moon: 0.4, step_bazaar: 0.35, bounce: 0.5, dry: 0.3 };   // seconds kept of sounds that would drag on
 const bytes = f => fetch(new URL(f, DIR)).then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); }).then(b => ac.decodeAudioData(b));
 async function load() {
