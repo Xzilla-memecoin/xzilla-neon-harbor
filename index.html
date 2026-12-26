@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>XZILLA: NEON HARBOR</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23121418'/><path d='M8 8l16 16M24 8L8 24' stroke='%238dff2a' stroke-width='5'/></svg>">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
+</head>
+<body>
+<div id="view"></div>
+<div id="load">LOADING NEON HARBOR…</div>
+
+<div id="hud" hidden>
+  <div id="hurt"></div><div id="rage"></div>
+  <div id="scope" hidden><i></i><b></b></div>
+  <div id="cross"><i></i><i></i><i></i><i></i><b></b></div>
+  <div id="hitm"><i></i><i></i><i></i><i></i></div>
+  <div id="dirs"></div>
+  <canvas id="radar" width="200" height="200"></canvas>
+  <div id="score"><span id="mode"></span><div><b id="sa">0</b><p><i id="fa"></i></p><strong id="time">0:00</strong><p class="r"><i id="fb"></i></p><b id="sb">0</b></div></div>
+  <div id="bossbar" hidden><span id="bossname"></span><p><i id="bossfill"></i></p></div>
+  <div id="feed"></div><div id="banner"></div><div id="medal"></div><div id="pops"></div><div id="prompt"></div><div id="aim"></div>
+  <div id="health"><span id="hpnum">100</span><p><i id="hpfill"></i></p></div>
+  <div id="streaks"></div>
+  <div id="ammo"><span id="gname"></span><div><b id="mag">30</b><small id="spare">150</small></div><em>FRAG <span id="nades"></span></em></div>
+  <div id="board" hidden></div>
+</div>
+<div id="respawn" hidden><h2 id="rby"></h2><p>BACK IN <b id="rtime">3</b></p></div>
+
+<section id="menu" class="screen">
+  <header><h1>XZILLA</h1><p>NEON HARBOR</p></header>
+  <div class="cols">
+    <div class="card">
+      <h2>Mode</h2>
+      <div class="seg"><button data-mode="tdm">Team Deathmatch<small>5 v 5, first to 50</small></button><button data-mode="boss">Boss Rush<small>12 waves, 4 bosses</small></button></div>
+      <h2>Weapon</h2>
+      <div class="seg four"><button data-gun="ar">Rifle</button><button data-gun="smg">SMG</button><button data-gun="shotgun">Shotgun</button><button data-gun="sniper">Sniper</button></div>
+      <div id="gcard"></div>
+      <h2>Enemies</h2>
+      <div class="seg"><button data-level="easy">Easy</button><button data-level="normal">Normal</button><button data-level="hard">Hard</button></div>
+      <button id="play" class="go">Play</button>
+      <div id="xp"><span id="rank"></span><p><i id="xpfill"></i></p><span id="xpt"></span></div>
+    </div>
+    <div class="slot"></div>
+  </div>
+</section>
+
+<section id="pause" class="screen" hidden>
+  <header><h1>PAUSED</h1></header>
+  <div class="cols"><div class="card"><button id="resume" class="go">Resume</button><button id="quit" class="plain">Leave match</button><p id="pnote"></p></div><div class="slot"></div></div>
+</section>
+
+<section id="end" class="screen" hidden>
+  <header><h1 id="etitle"></h1><p id="esub"></p></header>
+  <div id="estats"></div>
+  <div class="row"><button id="again" class="go">Play again</button><button id="tomenu" class="plain">Menu</button></div>
+</section>
+
+<div id="settings" class="card">
+  <h2>Controls</h2>
+  <dl><dt>W A S D</dt><dd>Move</dd><dt>Mouse</dt><dd>Look</dd><dt>Left click</dt><dd>Shoot</dd><dt>Right click</dt><dd>Aim</dd><dt>Shift</dt><dd>Sprint</dd><dt>Space</dt><dd>Jump, hold to climb</dd><dt>C</dt><dd>Crouch, slide while sprinting</dd><dt>R</dt><dd>Reload</dd><dt>1 2 / Q</dt><dd>Swap weapon</dd><dt>G</dt><dd>Frag</dd><dt>V</dt><dd>Claw</dd><dt>3 4 5</dt><dd>Killstreaks</dd><dt>Tab</dt><dd>Scoreboard</dd><dt>Esc</dt><dd>Pause</dd></dl>
+  <h2>Settings</h2>
+  <label>Mouse speed<input id="sens" type="range" min="0.2" max="3" step="0.05"><output id="sensv"></output></label>
+  <label>Field of view<input id="fov" type="range" min="65" max="105" step="1"><output id="fovv"></output></label>
+  <label>Volume<input id="vol" type="range" min="0" max="1" step="0.05"><output id="volv"></output></label>
+  <div class="seg"><button data-gfx="low">Low</button><button data-gfx="medium">Medium</button><button data-gfx="high">High</button></div>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
